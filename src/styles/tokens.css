@@ -1,0 +1,65 @@
+/* Kybern Admin Design System - Semantic Tokens */
+:root {
+  /* Surface Tokens */
+  --color-surface-canvas: #f8fafc;
+  --color-surface-subtle: #f1f5f9;
+  --color-surface-raised: #ffffff;
+
+  /* Text Tokens */
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+
+  /* Border Tokens */
+  --color-border-default: #e2e8f0;
+
+  /* Action & Highlight Tokens (Kybern Gold) */
+  --color-action-primary: #ca8a04;
+  --color-action-primary-hover: #a16207;
+  --color-action-primary-foreground: #0f172a;
+
+  /* Status Tokens */
+  --color-status-success: #15803d;
+  --color-status-warning: #b45309;
+  --color-status-danger: #b91c1c;
+
+  /* Focus & Accessibility */
+  --color-focus-ring: #2563eb;
+
+  /* Radii */
+  --radius-control: 0.375rem;
+  --radius-card: 0.625rem;
+  --radius-panel: 0.875rem;
+
+  color-scheme: light dark;
+}
+
+.dark {
+  /* Surface Tokens */
+  --color-surface-canvas: #0f172a;
+  --color-surface-subtle: #0b1120;
+  --color-surface-raised: #1e293b;
+
+  /* Text Tokens */
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+
+  /* Border Tokens */
+  --color-border-default: #334155;
+
+  /* Action & Highlight Tokens (Kybern Gold) */
+  --color-action-primary: #eab308;
+  --color-action-primary-hover: #facc15;
+  --color-action-primary-foreground: #0f172a;
+
+  /* Status Tokens */
+  --color-status-success: #4ade80;
+  --color-status-warning: #fbbf24;
+  --color-status-danger: #f87171;
+
+  /* Focus & Accessibility */
+  --color-focus-ring: #60a5fa;
+
+  color-scheme: dark;
+}
