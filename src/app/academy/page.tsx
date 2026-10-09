@@ -1,465 +1,397 @@
 "use client";
-
-import * as React from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/use-auth";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Layers, Users, Calendar, ArrowRight } from "lucide-react";
 import {
   listCohorts,
   createCohort,
-  openCohortApplications,
   type Cohort,
   type CreateCohortRequest,
 } from "@/lib/api/academy";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { AcademyNav } from "@/components/academy/academy-nav";
-import {
-  GraduationCap,
-  Plus,
-  Calendar,
-  Users,
-  AlertCircle,
-  CheckCircle2,
-  ArrowRight,
-  ExternalLink,
-  DoorOpen,
-} from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
-
+import { Dialog } from "@/components/ui/dialog";
+import { QueryState } from "@/components/ui/query-state";
+const labels: Record<Cohort["status"], string> = {
+  draft: "Draft",
+  accepting_applications: "Applications open",
+  applications_closed: "Applications closed",
+  active: "Active",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+const date = (v: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(new Date(v));
 export default function AcademyCohortsPage() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-
-  const [isModalOpen, setIsModalOpen] = React.useState(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-
-  // Form state
-  const [code, setCode] = React.useState("");
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [capacity, setCapacity] = React.useState(24);
-  const [applicationsOpenAt, setApplicationsOpenAt] = React.useState(
-    new Date().toISOString().slice(0, 16)
-  );
-  const [applicationsCloseAt, setApplicationsCloseAt] = React.useState(
-    new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16)
-  );
-  const [startsAt, setStartsAt] = React.useState(
-    new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 16)
-  );
-  const [endsAt, setEndsAt] = React.useState(
-    new Date(Date.now() + 135 * 86400000).toISOString().slice(0, 16)
-  );
-
-  React.useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push("/login?redirect=/academy");
-    }
-  }, [authLoading, isAuthenticated, router]);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["academy", "cohorts"],
-    queryFn: async () => {
-      const res = await listCohorts();
-      return res.data || [];
-    },
-    enabled: isAuthenticated,
+  const cache = useQueryClient();
+  const [offset, setOffset] = useState(0);
+  const [filter, setFilter] = useState("all");
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState("");
+  const query = useQuery({
+    queryKey: ["academy", "cohorts", offset],
+    queryFn: () => listCohorts({ limit: 24, offset }),
+    retry: false,
   });
-
-  const createMutation = useMutation({
-    mutationFn: async (payload: CreateCohortRequest) => {
-      return await createCohort(payload);
-    },
+  const create = useMutation({
+    mutationFn: createCohort,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["academy", "cohorts"] });
-      setIsModalOpen(false);
-      resetForm();
+      void cache.invalidateQueries({ queryKey: ["academy", "cohorts"] });
+      setOpen(false);
+      setCreated("Cohort created. Add its courses and lead instructors next.");
     },
-    onError: (err) => {
-      setErrorMessage(
-        isKybernApiError(err) ? err.message : "Failed to create cohort."
-      );
-    },
+    onError: (e) =>
+      setError(
+        isKybernApiError(e)
+          ? e.message
+          : "We couldn’t create the cohort. Please try again.",
+      ),
   });
-
-  const openAppsMutation = useMutation({
-    mutationFn: async (cohortId: string) => {
-      return await openCohortApplications(cohortId);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["academy", "cohorts"] });
-    },
-    onError: (err) => {
-      alert(isKybernApiError(err) ? err.message : "Failed to open applications.");
-    },
-  });
-
-  function resetForm() {
-    setCode("");
-    setName("");
-    setDescription("");
-    setCapacity(24);
-    setErrorMessage(null);
-  }
-
-  function handleCreate(e: React.FormEvent) {
+  const rows = query.data?.data || [],
+    total = query.data?.meta.total || 0;
+  const visible = rows.filter((c) => filter === "all" || c.status === filter);
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setErrorMessage(null);
-
-    createMutation.mutate({
-      code,
-      name,
-      description,
-      capacity: Number(capacity),
-      applicationsOpenAt: new Date(applicationsOpenAt).toISOString(),
-      applicationsCloseAt: new Date(applicationsCloseAt).toISOString(),
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: new Date(endsAt).toISOString(),
-    });
+    setError("");
+    const f = new FormData(e.currentTarget);
+    const value = (key: string) => String(f.get(key) || "").trim();
+    const keys = [
+      "applicationsOpenAt",
+      "applicationsCloseAt",
+      "startsAt",
+      "endsAt",
+    ] as const;
+    const times = keys.map((k) => Date.parse(value(k) + "+01:00"));
+    if (
+      times.some((t) => !Number.isFinite(t)) ||
+      times[1] <= times[0] ||
+      times[2] < times[1] ||
+      times[3] <= times[2]
+    ) {
+      setError(
+        "Applications must close after opening, teaching must start on or after applications close, and the cohort must end after it starts.",
+      );
+      return;
+    }
+    const payload: CreateCohortRequest = {
+      code: value("code"),
+      name: value("name"),
+      description: value("description"),
+      capacity: Number(value("capacity")),
+      applicationsOpenAt: new Date(times[0]).toISOString(),
+      applicationsCloseAt: new Date(times[1]).toISOString(),
+      startsAt: new Date(times[2]).toISOString(),
+      endsAt: new Date(times[3]).toISOString(),
+    };
+    if (!payload.name || !payload.code) {
+      setError("Complete the cohort name and code.");
+      return;
+    }
+    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(payload.code)) {
+      setError(
+        "Use a lowercase code starting with a letter, with numbers or single hyphens between words.",
+      );
+      return;
+    }
+    if (
+      !Number.isInteger(payload.capacity) ||
+      payload.capacity < 1 ||
+      payload.capacity > 10000
+    ) {
+      setError("Seat capacity must be a whole number between 1 and 10,000.");
+      return;
+    }
+    create.mutate(payload);
   }
-
-  if (authLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="flex items-center gap-3 text-text-muted text-sm">
-          <div className="h-4 w-4 rounded-full border-2 border-action-primary border-t-transparent animate-spin" />
-          <span>Verifying admin session...</span>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
-      <AcademyNav />
-
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-default">
+    <div className="stack">
+      <header className="pagehead between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-            Academy Cohorts & Curriculum
-          </h1>
-          <p className="text-sm text-text-muted mt-1">
-            Create and schedule cohorts, publish courses, and manage curriculum version approvals.
+          <div className="eyebrow">ACADEMY OPERATIONS</div>
+          <h1>Make room for the next builders.</h1>
+          <p>
+            Manage cohort readiness and oversee the live learning experience.
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsModalOpen(true)}
-            className="gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Create Cohort</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Cohorts Table / List */}
-      <div className="rounded-card border border-border-default bg-surface-raised shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">
-          <h2 className="text-base font-bold text-text-primary">
-            All Academy Cohorts ({data?.length || 0})
-          </h2>
-          <span className="text-xs text-text-muted">
-            Ordered by schedule and creation
-          </span>
-        </div>
-
-        {isLoading ? (
-          <div className="p-8 text-center text-sm text-text-muted">
-            Loading cohort catalogues from API...
+        <button
+          className="btn primary"
+          onClick={() => {
+            setError("");
+            setOpen(true);
+          }}
+        >
+          <Plus />
+          Create cohort
+        </button>
+      </header>
+      {created && (
+        <p className="notice success" role="status">
+          {created}
+        </p>
+      )}
+      {query.isPending || query.isError ? (
+        <QueryState
+          loading={query.isPending}
+          error={query.error}
+          retry={() => void query.refetch()}
+        />
+      ) : (
+        <>
+          <div className="stats">
+            {[
+              {
+                name: "Total cohorts",
+                value: total,
+                note: "Across lifecycle stages",
+                icon: Layers,
+              },
+              {
+                name: "Active on this page",
+                value: rows.filter((c) => c.status === "active").length,
+                note: "Teaching in progress",
+                icon: Users,
+              },
+              {
+                name: "Applications open",
+                value: rows.filter((c) => c.status === "accepting_applications")
+                  .length,
+                note: "On this page",
+                icon: Calendar,
+              },
+              {
+                name: "Drafts on this page",
+                value: rows.filter((c) => c.status === "draft").length,
+                note: "Preparing for launch",
+                icon: Layers,
+              },
+            ].map(({ name, value, note, icon: Icon }) => (
+              <article className="card stat" key={name}>
+                <div className="between">
+                  <span className="small muted">{name}</span>
+                  <Icon />
+                </div>
+                <div className="value">{value}</div>
+                <div className="description">{note}</div>
+              </article>
+            ))}
           </div>
-        ) : !data || data.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <GraduationCap className="h-10 w-10 text-text-muted mx-auto opacity-50" />
-            <p className="text-sm text-text-muted">No cohorts registered in the system yet.</p>
-            <Button variant="secondary" size="sm" onClick={() => setIsModalOpen(true)}>
-              Create First Cohort
-            </Button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border-default bg-surface-subtle/50 text-text-muted font-semibold">
-                  <th className="py-3 px-6">Cohort Name & Code</th>
-                  <th className="py-3 px-6">Status</th>
-                  <th className="py-3 px-6">Capacity</th>
-                  <th className="py-3 px-6">Application Window</th>
-                  <th className="py-3 px-6">Term Schedule</th>
-                  <th className="py-3 px-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {data.map((cohort: Cohort) => {
-                  const isOpen = cohort.status === "accepting_applications";
-                  return (
-                    <tr
-                      key={cohort.id}
-                      className="hover:bg-surface-subtle/30 transition-colors"
-                    >
-                      <td className="py-3.5 px-6">
-                        <div className="font-bold text-sm text-text-primary">
-                          {cohort.name}
-                        </div>
-                        <div className="font-mono text-[11px] text-text-muted mt-0.5">
-                          {cohort.code}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-6">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-control text-[11px] font-semibold uppercase tracking-wider ${
-                            isOpen
-                              ? "bg-status-success/15 text-status-success"
-                              : "bg-surface-subtle text-text-secondary border border-border-default"
-                          }`}
-                        >
-                          {cohort.status.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-6 font-medium text-text-primary">
-                        {cohort.capacity} students
-                      </td>
-                      <td className="py-3.5 px-6 text-text-muted">
-                        <div>
-                          {new Date(cohort.applicationsOpenAt).toLocaleDateString()}
-                        </div>
-                        <div className="text-[11px]">
-                          to {new Date(cohort.applicationsCloseAt).toLocaleDateString()}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-6 text-text-muted">
-                        <div>
-                          {new Date(cohort.startsAt).toLocaleDateString()}
-                        </div>
-                        <div className="text-[11px]">
-                          to {new Date(cohort.endsAt).toLocaleDateString()}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-6 text-right space-x-2">
-                        {cohort.status === "draft" && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => openAppsMutation.mutate(cohort.id)}
-                            disabled={openAppsMutation.isPending}
-                            className="gap-1.5"
-                          >
-                            <DoorOpen className="h-3.5 w-3.5 text-action-primary" />
-                            <span>Open Applications</span>
-                          </Button>
-                        )}
-                        <Link
-                          href={`/academy/cohorts/${cohort.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control font-semibold text-action-primary hover:bg-action-primary/10 transition-colors"
-                        >
-                          <span>Manage</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Create Cohort Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-xl rounded-card border border-border-default bg-surface-raised p-6 shadow-lg space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-border-default">
-              <div className="flex items-center gap-2.5">
-                <GraduationCap className="h-5 w-5 text-action-primary" />
-                <h3 className="text-base font-bold text-text-primary">
-                  Create New Academy Cohort
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-text-muted hover:text-text-primary text-sm font-semibold"
-              >
-                ✕
-              </button>
+          <section className="card">
+            <div
+              className="tabbar"
+              role="group"
+              aria-label="Filter cohorts on this page"
+            >
+              {[["all", "All cohorts"], ...Object.entries(labels)].map(
+                ([v, l]) => (
+                  <button
+                    key={v}
+                    className={`tab ${filter === v ? "active" : ""}`}
+                    aria-pressed={filter === v}
+                    onClick={() => setFilter(v)}
+                  >
+                    {l}
+                    <span>
+                      {rows.filter((c) => v === "all" || c.status === v).length}
+                    </span>
+                  </button>
+                ),
+              )}
             </div>
-
-            {errorMessage && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 p-3 rounded-control border border-status-danger/20 bg-status-danger/10 text-xs text-status-danger"
-              >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>{errorMessage}</span>
+            <div className="pad">
+              {visible.length ? (
+                <div className="cohortgrid">
+                  {visible.map((c) => (
+                    <article className="card cohortcard" key={c.id}>
+                      <div className="between">
+                        <span
+                          className={`pill ${c.status === "active" ? "green" : c.status === "accepting_applications" ? "gold" : ""}`}
+                        >
+                          {labels[c.status]}
+                        </span>
+                        <span className="tileicon">
+                          <Layers />
+                        </span>
+                      </div>
+                      <h2>{c.name}</h2>
+                      <p>{c.description}</p>
+                      <div className="divider" />
+                      <div className="between small">
+                        <span className="muted">Capacity</span>
+                        <b>{c.capacity} seats</b>
+                      </div>
+                      <div className="between small mt-3">
+                        <span className="muted">Teaching starts</span>
+                        <b>{date(c.startsAt)}</b>
+                      </div>
+                      <p className="small muted mt-3">
+                        Applications: {date(c.applicationsOpenAt)} –{" "}
+                        {date(c.applicationsCloseAt)}
+                      </p>
+                      <Link
+                        className="btn mt-5 w-full"
+                        href={`/academy/cohorts/${c.id}`}
+                      >
+                        Manage cohort <ArrowRight />
+                      </Link>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty">
+                  <h2>
+                    {total
+                      ? "No matching cohorts on this page."
+                      : "Plan your first cohort."}
+                  </h2>
+                  <p>
+                    {total
+                      ? "Choose another status or page to find a cohort."
+                      : "Create a cohort, add courses, and assign their lead instructors."}
+                  </p>
+                  <button
+                    className="btn primary"
+                    onClick={() => (total ? setFilter("all") : setOpen(true))}
+                  >
+                    {total ? "Show all statuses" : "Create cohort"}
+                  </button>
+                </div>
+              )}
+            </div>
+            {total > 0 && (
+              <div className="tablefooter">
+                <span>
+                  {offset + 1}–{offset + rows.length} of {total} · filters apply
+                  to this page
+                </span>
+                <div className="row">
+                  <button
+                    className="btn"
+                    disabled={!offset}
+                    onClick={() => {
+                      setOffset(offset - 24);
+                      setFilter("all");
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={offset + rows.length >= total}
+                    onClick={() => {
+                      setOffset(offset + 24);
+                      setFilter("all");
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             )}
-
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="cohortName"
-                    className="text-xs font-semibold text-text-secondary"
-                  >
-                    Cohort Name
-                  </label>
-                  <Input
-                    id="cohortName"
-                    required
-                    placeholder="Spring 2027 Systems Track"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="cohortCode"
-                    className="text-xs font-semibold text-text-secondary"
-                  >
-                    Cohort Code (Slug)
-                  </label>
-                  <Input
-                    id="cohortCode"
-                    required
-                    placeholder="systems-2027-q1"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="cohortDesc"
-                  className="text-xs font-semibold text-text-secondary"
-                >
-                  Description
-                </label>
-                <textarea
-                  id="cohortDesc"
-                  rows={2}
-                  className="w-full rounded-control border border-border-default bg-surface-raised px-3 py-2 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  placeholder="Applied distributed computing and site reliability engineering..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+          </section>
+        </>
+      )}
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        busy={create.isPending}
+        title="Create a cohort"
+      >
+        <p className="small muted mb-5">
+          Set the application and teaching windows. All times are Lagos (WAT,
+          UTC+1).
+        </p>
+        <form onSubmit={submit} aria-busy={create.isPending}>
+          <fieldset disabled={create.isPending} className="border-0 p-0 m-0">
+            <label className="formfield">
+              Cohort name
+              <input
+                name="name"
+                required
+                maxLength={160}
+                placeholder="e.g. Builders · Cohort 02"
+              />
+            </label>
+            <div className="formgrid">
+              <label className="formfield">
+                Cohort code
+                <input
+                  name="code"
+                  required
+                  maxLength={64}
+                  pattern="[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+                  placeholder="kyb-27-c02"
+                  aria-describedby="cohort-code-hint"
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="cohortCapacity"
-                  className="text-xs font-semibold text-text-secondary"
-                >
-                  Max Student Capacity
-                </label>
-                <Input
-                  id="cohortCapacity"
+                <span className="small muted" id="cohort-code-hint">
+                  Lowercase letters, numbers, and single hyphens. Start with a
+                  letter.
+                </span>
+              </label>
+              <label className="formfield">
+                Seat capacity
+                <input
+                  name="capacity"
                   type="number"
                   required
                   min={1}
-                  max={500}
-                  value={capacity}
-                  onChange={(e) => setCapacity(Number(e.target.value))}
+                  max={10000}
+                  step={1}
+                  defaultValue={24}
                 />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border-default">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="appsOpen"
-                    className="text-xs font-semibold text-text-secondary"
-                  >
-                    Applications Open At
-                  </label>
-                  <Input
-                    id="appsOpen"
-                    type="datetime-local"
-                    required
-                    value={applicationsOpenAt}
-                    onChange={(e) => setApplicationsOpenAt(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="appsClose"
-                    className="text-xs font-semibold text-text-secondary"
-                  >
-                    Applications Close At
-                  </label>
-                  <Input
-                    id="appsClose"
-                    type="datetime-local"
-                    required
-                    value={applicationsCloseAt}
-                    onChange={(e) => setApplicationsCloseAt(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="termStart"
-                    className="text-xs font-semibold text-text-secondary"
-                  >
-                    Instruction Starts At
-                  </label>
-                  <Input
-                    id="termStart"
-                    type="datetime-local"
-                    required
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="termEnd"
-                    className="text-xs font-semibold text-text-secondary"
-                  >
-                    Instruction Ends At
-                  </label>
-                  <Input
-                    id="termEnd"
-                    type="datetime-local"
-                    required
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-default">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  isLoading={createMutation.isPending}
-                  loadingText="Creating..."
-                >
-                  Save & Initialize Cohort
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              </label>
+            </div>
+            <label className="formfield">
+              Description (optional)
+              <textarea
+                name="description"
+                maxLength={4000}
+                rows={3}
+                placeholder="Who is this intake for? What will they build?"
+              />
+            </label>
+            <div className="formgrid">
+              {[
+                ["applicationsOpenAt", "Applications open"],
+                ["applicationsCloseAt", "Applications close"],
+                ["startsAt", "Teaching starts"],
+                ["endsAt", "Teaching ends"],
+              ].map(([key, label]) => (
+                <label key={key} className="formfield">
+                  {label}
+                  <input type="datetime-local" name={key} required />
+                </label>
+              ))}
+            </div>
+            {error && (
+              <p className="formerror" role="alert">
+                {error}
+              </p>
+            )}
+            <p className="notice small mb-5">
+              Created as a draft. Publish at least one course before opening
+              applications.
+            </p>
+            <div className="row wrap justify-end">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </button>
+              <button className="btn primary">
+                {create.isPending ? "Creating cohort…" : "Create draft cohort"}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </Dialog>
     </div>
   );
 }

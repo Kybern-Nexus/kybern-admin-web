@@ -48,10 +48,17 @@ function getStoredTheme(): Theme {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = React.useState<Theme>(getStoredTheme);
+  const [theme, setThemeState] = React.useState<Theme>("system");
   const [resolvedTheme, setResolvedTheme] = React.useState<"light" | "dark">("light");
 
+  const [restored, setRestored] = React.useState(false);
   React.useEffect(() => {
+    setThemeState(getStoredTheme());
+    setRestored(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!restored) return;
     const root = document.documentElement;
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -79,7 +86,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     mediaQuery.addEventListener("change", handleChange);
     return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [theme]);
+  }, [theme, restored]);
 
   const setTheme = React.useCallback((newTheme: Theme) => {
     setThemeState(newTheme);

@@ -1,157 +1,120 @@
 "use client";
-
-import * as React from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ShieldCheck, AlertCircle } from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
+import { AuthFrame, PasswordField } from "@/components/auth/auth-frame";
 
 function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/";
-
+  const params = useSearchParams();
+  const destination = params.get("redirect") || "/";
+  const safeDestination =
+    destination.startsWith("/") &&
+    !destination.startsWith("//") &&
+    !/[\\\x00-\x20]/.test(destination) &&
+    !destination.startsWith("/login")
+      ? destination
+      : "/";
   const { login, isAuthenticated } = useAuth();
-  const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState("");
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (isAuthenticated) {
-      router.push(redirect);
-    }
-  }, [isAuthenticated, redirect, router]);
-
-  async function handleSubmit(e: React.FormEvent) {
+  const submitting = useRef(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (isAuthenticated && params.get("reauth") !== "1" && !submitting.current)
+      router.replace(safeDestination);
+  }, [isAuthenticated, params, router, safeDestination]);
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    setIsLoading(true);
-    setErrorMessage(null);
-
+    if (busy) return;
+    if (Array.from(password).length > 1024) {
+      setError("Your password is too long.");
+      return;
+    }
+    submitting.current = true;
+    setBusy(true);
+    setError("");
     try {
-      const result = await login({ email, password });
-      if (result.mustChangePassword) {
-        router.push("/first-login-password");
-      } else {
-        router.push(redirect);
-      }
+      const result = await login({ email: email.trim(), password });
+      setPassword("");
+      router.replace(
+        result.mustChangePassword ? "/first-login-password" : safeDestination,
+      );
     } catch (err) {
-      if (isKybernApiError(err)) {
-        if (err.status === 401) {
-          setErrorMessage("Invalid administrator email or password.");
-        } else if (err.status === 403) {
-          setErrorMessage("Access denied. This portal is restricted to authorized platform administrators.");
-        } else {
-          setErrorMessage(err.message || "Authentication failed. Please verify your credentials.");
-        }
-      } else {
-        setErrorMessage("An unexpected network error occurred. Please try again.");
-      }
-    } finally {
-      setIsLoading(false);
+      submitting.current = false;
+      setBusy(false);
+      setError(
+        isKybernApiError(err) && err.status === 401
+          ? "The email or password is incorrect. Check your details and try again."
+          : isKybernApiError(err) && err.status === 429
+            ? "Too many attempts. Wait a little before trying again."
+            : "We couldn’t sign you in. Check your connection and try again.",
+      );
     }
   }
-
   return (
-    <div className="w-full max-w-md space-y-6">
-      {/* Header */}
-      <div className="text-center space-y-2">
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-panel bg-action-primary/10 text-action-primary border border-action-primary/20 mb-2">
-          <ShieldCheck className="h-6 w-6" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-          Kybern Admin Portal
-        </h1>
-        <p className="text-sm text-text-muted">
-          Authorized platform operations and administration sign-in.
-        </p>
-      </div>
-
-      {/* Card */}
-      <div className="rounded-card border border-border-default bg-surface-raised p-6 sm:p-8 shadow-xs">
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-3 rounded-control border border-status-danger/20 bg-status-danger/10 p-3.5 text-xs text-status-danger"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
-          </div>
+    <AuthFrame
+      title="Welcome back."
+      description="Enter your details to continue to the admin workspace."
+    >
+      <form onSubmit={submit} aria-busy={busy}>
+        {error && (
+          <p className="notice error mb-5" role="alert">
+            {error}
+          </p>
         )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="email"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Administrator Email
-            </label>
-            <Input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="admin@kybernnexus.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={isLoading}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="password"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              placeholder="••••••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isLoading}
-            />
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full mt-2"
-            isLoading={isLoading}
-            loadingText="Authenticating..."
-          >
-            Sign In to Platform Admin
-          </Button>
-        </form>
-      </div>
-
-      <div className="text-center text-xs text-text-muted">
-        <p>
-          Privileged sessions are monitored and authenticated via Gateway HttpOnly cookies.
-        </p>
-      </div>
-    </div>
+        <label className="formfield">
+          Email address
+          <input
+            type="email"
+            required
+            autoComplete="username"
+            maxLength={254}
+            value={email}
+            disabled={busy}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <PasswordField
+          current
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          disabled={busy}
+        />
+        <div className="between mb-5">
+          <span className="small muted">Your Kybern account</span>
+          <Link href="/forgot-password" className="arrowlink">
+            Forgot password?
+          </Link>
+        </div>
+        <button className="btn primary w-full" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+      <p className="auth-hint">
+        Invited recently? Open the link in your invitation email to set up your
+        account first.
+      </p>
+      <Link href="/password-setup" className="auth-return">
+        Already have access but no password?
+      </Link>
+    </AuthFrame>
   );
 }
-
-export default function AdminLoginPage() {
+export default function LoginPage() {
   return (
-    <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-      <React.Suspense
-        fallback={
-          <div className="text-sm text-text-muted animate-pulse">
-            Loading sign-in...
-          </div>
-        }
-      >
-        <LoginForm />
-      </React.Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <p className="p-8" role="status">
+          Opening sign-in…
+        </p>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

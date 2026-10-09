@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider, ThemeScript } from "@/providers/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { AuthProvider } from "@/providers/auth-provider";
-import { AdminHeader } from "@/components/layout/admin-header";
+import { AdminShell } from "@/components/layout/admin-shell";
 import "@/styles/globals.css";
 
 const geistSans = Geist({
@@ -29,8 +29,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f4ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#151914" },
   ],
 };
 
@@ -46,7 +46,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-surface-canvas text-text-primary antialiased flex flex-col selection:bg-action-primary selection:text-action-primary-foreground">
         <a
-          href="#main-content"
+          href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-action-primary focus:px-4 focus:py-2 focus:font-semibold focus:text-action-primary-foreground focus:shadow-lg focus:outline-none"
         >
           Skip to main content
@@ -55,10 +55,7 @@ export default function RootLayout({
         <ThemeProvider>
           <QueryProvider>
             <AuthProvider>
-              <AdminHeader />
-              <main id="main-content" className="flex-1 flex flex-col">
-                {children}
-              </main>
+              <AdminShell>{children}</AdminShell>
             </AuthProvider>
           </QueryProvider>
         </ThemeProvider>

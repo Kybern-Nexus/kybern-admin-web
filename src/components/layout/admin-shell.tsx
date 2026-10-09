@@ -1,0 +1,592 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Dialog } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/providers/theme-provider";
+import {
+  LayoutGrid,
+  Users,
+  Mail,
+  BookOpen,
+  BarChart3,
+  FileText,
+  Briefcase,
+  Award,
+  Shield,
+  Layers,
+  Video,
+  Lock,
+  Search,
+  Moon,
+  Sun,
+  LogOut,
+  ChevronRight,
+  Menu,
+} from "lucide-react";
+
+export interface NavItem {
+  id: string;
+  href: string;
+  label: string;
+  badge?: string | number;
+}
+
+export interface NavGroup {
+  id: string;
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  items: NavItem[];
+}
+
+export const adminNavGroups: NavGroup[] = [
+  {
+    id: "staff",
+    title: "Staff & access",
+    icon: Users,
+    items: [
+      { id: "workforce", href: "/workforce", label: "Workforce directory" },
+      { id: "invitations", href: "/invitations", label: "Staff invitations" },
+    ],
+  },
+  {
+    id: "academy",
+    title: "Academy management",
+    icon: BookOpen,
+    items: [
+      { id: "cohorts", href: "/academy", label: "Cohorts" },
+      { id: "instructors", href: "/academy/instructors", label: "Instructors" },
+      {
+        id: "courses",
+        href: "/academy/courses",
+        label: "Courses & instructors",
+      },
+      {
+        id: "curricula",
+        href: "/academy/curricula",
+        label: "Curriculum reviews",
+      },
+      { id: "delivery", href: "/academy/delivery", label: "Live sessions" },
+      {
+        id: "capstones",
+        href: "/academy/capstones",
+        label: "Capstone reviews",
+      },
+      { id: "alumni", href: "/academy/alumni", label: "Alumni directory" },
+      { id: "conduct", href: "/academy/conduct", label: "Student conduct" },
+    ],
+  },
+  {
+    id: "consulting",
+    title: "Consulting management",
+    icon: Briefcase,
+    items: [
+      { id: "consulting", href: "/consulting", label: "Consulting leads" },
+    ],
+  },
+  {
+    id: "content",
+    title: "Content management",
+    icon: Layers,
+    items: [
+      { id: "profile", href: "/content/profile", label: "Public profile" },
+      { id: "projects", href: "/content/projects", label: "Project portfolio" },
+      { id: "blog", href: "/content/blog", label: "Blog publishing" },
+      {
+        id: "moderation",
+        href: "/content/moderation",
+        label: "Comment moderation",
+      },
+    ],
+  },
+  {
+    id: "finance",
+    title: "Billing & reports",
+    icon: BarChart3,
+    items: [
+      { id: "payments", href: "/payments", label: "Manual payments" },
+      { id: "reports", href: "/reports", label: "Operational reports" },
+    ],
+  },
+  {
+    id: "account",
+    title: "My account",
+    icon: Shield,
+    items: [
+      { id: "notifications", href: "/notifications", label: "Notifications" },
+      { id: "account", href: "/account", label: "Profile & settings" },
+    ],
+  },
+];
+
+function routeMatches(pathname: string, href: string) {
+  if (href === "/academy")
+    return pathname === href || pathname.startsWith("/academy/cohorts/");
+  return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+}
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    sessionError,
+    refetchUser,
+    logout,
+  } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
+
+  const [loggingOut, setLoggingOut] = React.useState(false);
+  const [logoutError, setLogoutError] = React.useState("");
+  async function signOut() {
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      await logout();
+      router.replace("/login");
+    } catch {
+      setLogoutError("Couldn’t sign out. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  // Mobile sidebar state
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  // Search modal state
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+
+  // Nav group open/closed states
+  const [expandedGroups, setExpandedGroups] = React.useState<
+    Record<string, boolean>
+  >({
+    staff: true,
+    academy: true,
+    consulting: false,
+    content: false,
+    finance: true,
+    account: false,
+  });
+
+  React.useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("kybern-admin-nav-groups-v1") || "{}",
+      );
+      setExpandedGroups((previous) => {
+        const next = { ...previous };
+        for (const group of adminNavGroups) {
+          if (typeof saved[group.id] === "boolean")
+            next[group.id] = saved[group.id];
+          if (
+            group.items.some((item) =>
+              routeMatches(window.location.pathname, item.href),
+            )
+          )
+            next[group.id] = true;
+        }
+        return next;
+      });
+    } catch {
+      /* Keep default navigation when storage is unavailable. */
+    }
+  }, []);
+
+  // Keep active group expanded
+  React.useEffect(() => {
+    adminNavGroups.forEach((group) => {
+      const isInside = group.items.some((item) =>
+        routeMatches(pathname, item.href),
+      );
+      if (isInside) {
+        setExpandedGroups((prev) => {
+          if (!prev[group.id]) {
+            const next = { ...prev, [group.id]: true };
+            try {
+              localStorage.setItem(
+                "kybern-admin-nav-groups-v1",
+                JSON.stringify(next),
+              );
+            } catch {}
+            return next;
+          }
+          return prev;
+        });
+      }
+    });
+  }, [pathname]);
+
+  // Handle ⌘K shortcut
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+      if (e.key === "Escape") {
+        setSearchOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      try {
+        localStorage.setItem(
+          "kybern-admin-nav-groups-v1",
+          JSON.stringify(next),
+        );
+      } catch {}
+      return next;
+    });
+  };
+
+  // Find active item info for breadcrumb
+  let currentGroupTitle = "Workspace";
+  let currentItemLabel = "Overview";
+
+  if (pathname === "/") {
+    currentGroupTitle = "Platform operations";
+    currentItemLabel = "Overview";
+  } else {
+    for (const group of adminNavGroups) {
+      for (const item of group.items) {
+        if (routeMatches(pathname, item.href)) {
+          currentGroupTitle = group.title;
+          currentItemLabel = item.label;
+          break;
+        }
+      }
+    }
+  }
+
+  // Auth pages don't render the shell
+  const isAuthPage =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/accept-invitation") ||
+    pathname.startsWith("/first-login-password") ||
+    [
+      "/forgot-password",
+      "/reset-password",
+      "/password-setup",
+      "/set-password",
+      "/email-verification",
+      "/verify-email",
+    ].includes(pathname);
+
+  // Redirect to login if unauthenticated on protected routes
+  React.useEffect(() => {
+    if (!isLoading && !sessionError && !isAuthenticated && !isAuthPage) {
+      const redirectUrl =
+        pathname === "/"
+          ? "/login"
+          : `/login?redirect=${encodeURIComponent(pathname)}`;
+      router.replace(redirectUrl);
+    }
+  }, [isLoading, sessionError, isAuthenticated, isAuthPage, pathname, router]);
+
+  if (isAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-surface-canvas flex flex-col items-center justify-center gap-3">
+        <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+        <span className="mono text-xs text-muted">
+          Checking administrator session...
+        </span>
+      </div>
+    );
+  }
+
+  if (sessionError && !isAuthenticated) {
+    return (
+      <main id="main" className="session-recovery">
+        <section className="card pad" role="alert">
+          <h1>We couldn’t check your session.</h1>
+          <p className="small muted mt-3 mb-6">
+            Check your connection and try again.
+          </p>
+          <button className="btn primary" onClick={() => void refetchUser()}>
+            Try again
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  // All searchable screens
+  const allScreens: { label: string; href: string; group: string }[] = [
+    { label: "Overview", href: "/", group: "Home" },
+    ...adminNavGroups.flatMap((g) =>
+      g.items.map((i) => ({ label: i.label, href: i.href, group: g.title })),
+    ),
+  ];
+
+  const filteredScreens = allScreens.filter(
+    (s) =>
+      s.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.group.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.href.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
+  return (
+    <>
+      {/* Mobile backdrop shade */}
+      <div
+        id="navshade"
+        className={`navshade ${mobileOpen ? "open" : ""}`}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
+
+      {/* Sidebar */}
+      <aside
+        id="sidebar"
+        className={`sidebar ${mobileOpen ? "open" : ""}`}
+        aria-label="Admin sidebar"
+      >
+        {/* Brand */}
+        <Link href="/" className="brand" onClick={() => setMobileOpen(false)}>
+          <span className="brandmark">k</span>
+          <span>
+            <b>kybern</b>
+            <small>ADMIN WORKSPACE</small>
+          </span>
+        </Link>
+
+        {/* Workspace selector / context */}
+        <div className="workspace row">
+          <span className="tileicon">
+            <Layers className="w-4 h-4" />
+          </span>
+          <div>
+            <b>Platform operations</b>
+            <div className="muted text-[10px] mt-0.5">Kybern Nexus</div>
+          </div>
+          <span className="grow" />
+          <Lock className="w-3.5 h-3.5 text-muted" />
+        </div>
+
+        {/* Navigation scroll container */}
+        <div className="sidebar-scroll">
+          {/* Home / Overview link */}
+          <Link
+            href="/"
+            onClick={() => setMobileOpen(false)}
+            className={`nav nav-home ${pathname === "/" ? "active" : ""}`}
+            aria-current={pathname === "/" ? "page" : undefined}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            <span>Overview</span>
+          </Link>
+
+          {/* Grouped navigation */}
+          {adminNavGroups.map((group) => {
+            const isExpanded = !!expandedGroups[group.id];
+            const hasActiveChild = group.items.some((item) =>
+              routeMatches(pathname, item.href),
+            );
+            const Icon = group.icon;
+
+            return (
+              <div key={group.id} className="nav-section">
+                <button
+                  type="button"
+                  id={`nav-toggle-${group.id}`}
+                  className={`nav-toggle ${hasActiveChild ? "group-active" : ""}`}
+                  aria-expanded={isExpanded}
+                  aria-controls={`nav-panel-${group.id}`}
+                  onClick={() => toggleGroup(group.id)}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="group-name">{group.title}</span>
+                  {hasActiveChild && !isExpanded && (
+                    <span className="current-dot" />
+                  )}
+                  <span className="group-caret">
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+
+                <div
+                  id={`nav-panel-${group.id}`}
+                  className="nav-children"
+                  hidden={!isExpanded}
+                >
+                  {group.items.map((item) => {
+                    const isActive = routeMatches(pathname, item.href);
+
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={`nav-child ${isActive ? "active font-semibold" : ""}`}
+                        aria-current={isActive ? "page" : undefined}
+                      >
+                        <span className="truncate">{item.label}</span>
+                        {item.badge && (
+                          <span className="count ml-auto">{item.badge}</span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="sidebottom">
+          <Link
+            href="/account"
+            className="row account-entry"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Open profile and settings"
+          >
+            <span className="avatar">
+              {user?.email.slice(0, 2).toUpperCase() || "KY"}
+            </span>
+            <div className="grow min-w-0">
+              <b className="text-xs truncate block">{user?.email}</b>
+              <p className="muted text-[10px]">Profile & settings</p>
+            </div>
+            <ChevronRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </aside>
+
+      {/* Main shell container */}
+      <div className="shell">
+        {/* Topbar */}
+        <header className="topbar">
+          <div className="row crumb">
+            <button
+              type="button"
+              className="iconbtn mobileonly"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <span className="muted hidden sm:inline">{currentGroupTitle}</span>
+            <ChevronRight className="w-3 h-3 text-muted hidden sm:inline" />
+            <b id="crumb">{currentItemLabel}</b>
+            <span className="previewchip hidden md:inline-flex">
+              Platform operations
+            </span>
+          </div>
+
+          <div className="topactions">
+            <button
+              type="button"
+              className="btn searchbtn"
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Find a screen</span>
+              <span className="key">⌘ K</span>
+            </button>
+
+            <button
+              type="button"
+              className="iconbtn"
+              id="themebtn"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+              aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
+              title="Toggle theme"
+            >
+              {resolvedTheme === "dark" ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              className="btn"
+              type="button"
+              disabled={loggingOut}
+              onClick={signOut}
+              aria-label="Sign out of admin workspace"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{loggingOut ? "Signing out…" : "Sign out"}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Main Content Area */}
+        <main id="main" tabIndex={-1}>
+          {logoutError && (
+            <p className="notice" role="alert">
+              {logoutError}
+            </p>
+          )}
+          {children}
+        </main>
+      </div>
+
+      <Dialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        title="Find a workspace"
+      >
+        <label className="formfield">
+          Search navigation
+          <input
+            autoFocus
+            type="search"
+            placeholder="Search screens or operations…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </label>
+        <div className="max-h-80 overflow-y-auto">
+          {filteredScreens.length === 0 ? (
+            <p className="small muted" role="status">
+              No matching screens found.
+            </p>
+          ) : (
+            filteredScreens.map((screen) => (
+              <Link
+                key={screen.href}
+                href={screen.href}
+                className="screenlink"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setMobileOpen(false);
+                  setSearchQuery("");
+                }}
+              >
+                <span>
+                  <strong>{screen.label}</strong>
+                  <small className="block muted">{screen.group}</small>
+                </span>
+                <ChevronRight />
+              </Link>
+            ))
+          )}
+        </div>
+      </Dialog>
+    </>
+  );
+}

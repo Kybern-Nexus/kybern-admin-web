@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useCallback, useMemo } from "react";
+import { isAuthError } from "@/lib/errors";
+import React, {
+  createContext,
+  useContext,
+  useCallback,
+  useMemo,
+  useEffect,
+} from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCurrentUser,
@@ -16,6 +23,7 @@ export interface AuthContextValue {
   user: User | null;
   sessionId: string | null;
   isLoading: boolean;
+  sessionError: Error | null;
   isAuthenticated: boolean;
   login: (credentials: LoginRequest) => Promise<LoginData>;
   logout: () => Promise<void>;
@@ -26,18 +34,28 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
+  useEffect(() => {
+    const invalidateSession = () => {
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      queryClient.setQueryData(["auth", "me"], null);
+    };
+    window.addEventListener("kybern:session-invalid", invalidateSession);
+    return () =>
+      window.removeEventListener("kybern:session-invalid", invalidateSession);
+  }, [queryClient]);
 
-  const {
-    data,
-    isLoading,
-    refetch,
-  } = useQuery<CurrentUserData | null, Error>({
+  const { data, isLoading, error, refetch } = useQuery<
+    CurrentUserData | null,
+    Error
+  >({
     queryKey: ["auth", "me"],
     queryFn: async () => {
       try {
         return await getCurrentUser();
-      } catch {
-        return null;
+      } catch (error) {
+        if (isAuthError(error)) return null;
+        throw error;
       }
     },
     retry: false,
@@ -46,7 +64,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginRequest) => {
+      await queryClient.cancelQueries();
       const loginData = await apiLogin(credentials);
+      queryClient.clear();
       queryClient.setQueryData(["auth", "me"], {
         user: loginData.user,
         sessionId: "active",
@@ -58,9 +78,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await apiLogout();
+      try {
+        await apiLogout();
+      } catch (error) {
+        if (!isAuthError(error)) throw error;
+      }
+      queryClient.clear();
       queryClient.setQueryData(["auth", "me"], null);
-      queryClient.invalidateQueries();
     },
   });
 
@@ -68,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (credentials: LoginRequest) => {
       return await loginMutation.mutateAsync(credentials);
     },
-    [loginMutation]
+    [loginMutation],
   );
 
   const handleLogout = useCallback(async () => {
@@ -84,12 +108,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user: data?.user || null,
       sessionId: data?.sessionId || null,
       isLoading,
+      sessionError: error,
       isAuthenticated: Boolean(data?.user),
       login: handleLogin,
       logout: handleLogout,
       refetchUser: handleRefetch,
     }),
-    [data, isLoading, handleLogin, handleLogout, handleRefetch]
+    [data, isLoading, error, handleLogin, handleLogout, handleRefetch],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
