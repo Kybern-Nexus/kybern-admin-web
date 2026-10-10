@@ -147,14 +147,14 @@ describe("Academy Admin API Client Functions", () => {
     expect(res).toEqual(mockData);
   });
 
-  it("listCohortCourses calls GET /v1/academy/cohorts/{cohortID}/courses", async () => {
+  it("listCohortCourses calls GET /v1/admin/academy/cohorts/{cohortID}/courses", async () => {
     const mockData = {
       data: [{ id: "course-1", name: "Engineering Systems" }],
       meta: { total: 1, limit: 20, offset: 0 },
     };
 
     global.fetch = vi.fn().mockImplementation(async (url, init) => {
-      expect(url).toContain("/v1/academy/cohorts/cohort-123/courses");
+      expect(url).toContain("/v1/admin/academy/cohorts/cohort-123/courses");
       expect(init.method).toBe("GET");
       return {
         ok: true,

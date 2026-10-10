@@ -11,6 +11,7 @@ import {
   BarChart3,
   LogOut,
   Sliders,
+  BriefcaseBusiness,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ export function AdminHeader() {
   const navItems = [
     { href: "/", label: "Overview", icon: Sliders },
     { href: "/invitations", label: "Staff & Invitations", icon: Users },
+    { href: "/workforce", label: "Workforce", icon: BriefcaseBusiness },
     { href: "/academy", label: "Academy", icon: GraduationCap },
     { href: "/reports", label: "Operational Reports", icon: BarChart3 },
   ];
@@ -61,7 +63,7 @@ export function AdminHeader() {
                       "flex items-center gap-2 px-3 py-1.5 rounded-control text-sm font-medium transition-colors",
                       isActive
                         ? "bg-surface-subtle text-text-primary font-semibold"
-                        : "text-text-muted hover:text-text-primary hover:bg-surface-subtle/60"
+                        : "text-text-muted hover:text-text-primary hover:bg-surface-subtle/60",
                     )}
                   >
                     <Icon className="h-4 w-4" />
@@ -84,9 +86,10 @@ export function AdminHeader() {
                   {user?.email}
                 </span>
                 <span className="text-[10px] text-action-primary font-medium">
-                  platform.admin
+                  Signed-in account
                 </span>
               </div>
+              <Link href="/login?reauth=1" className="text-xs font-semibold text-action-primary">Switch account</Link>
               <button
                 type="button"
                 onClick={() => logout()}

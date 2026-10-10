@@ -29,7 +29,7 @@ export default function OperationalReportsPage() {
     }
   }, [authLoading, isAuthenticated, router]);
 
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const { data, isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: ["admin", "reports", "overview"],
     queryFn: async () => {
       const res = await getAcademyOverviewReport();
@@ -58,10 +58,10 @@ export default function OperationalReportsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-default">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-            Academy Operational Reports & Rollups
+            See how learning is progressing.
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Real-time statement-consistent operational indicators across enrollments, curricula, attendance, and grading.
+            Enrollment, participation, and programme activity across the Academy.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -81,7 +81,12 @@ export default function OperationalReportsPage() {
       {isLoading ? (
         <div className="p-12 text-center text-sm text-text-muted space-y-3">
           <div className="h-6 w-6 border-2 border-action-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p>Compiling operational rollups from Academy domain...</p>
+          <p>Loading operational reports…</p>
+        </div>
+      ) : error ? (
+        <div role="alert" className="rounded-card border border-border-default bg-surface-raised p-5 text-sm">
+          <p>Unable to load operational reports. {error.message}</p>
+          <Button variant="secondary" onClick={() => refetch()} className="mt-3">Try again</Button>
         </div>
       ) : (
         <>
@@ -258,7 +263,7 @@ export default function OperationalReportsPage() {
                           </td>
                           <td className="py-3.5 px-6 text-right">
                             <Link
-                              href={`/academy/courses/${report.course.id}`}
+                              href={`/reports/courses/${report.course.id}`}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control font-semibold text-action-primary hover:bg-action-primary/10 transition-colors"
                             >
                               <span>Details</span>

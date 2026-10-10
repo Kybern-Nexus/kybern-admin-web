@@ -8,10 +8,15 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   listCohorts,
   openCohortApplications,
+  closeCohortApplications,
+  startCohort,
+  updateCohortSchedule,
   listCohortCourses,
   createCourse,
   publishCourse,
   createCurriculum,
+  listCourseCurricula,
+  createQAEnrollment,
   getCurriculumContent,
   replaceCurriculumContent,
   submitCurriculum,
@@ -53,6 +58,12 @@ export default function CohortDetailPage() {
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
+  const [scheduleOpen, setScheduleOpen] = React.useState(false);
+  const scheduleMutation = useMutation({
+    mutationFn: (data: Parameters<typeof updateCohortSchedule>[1]) => updateCohortSchedule(cohortId, data),
+    onSuccess: () => { setScheduleOpen(false); void queryClient.invalidateQueries({ queryKey: ["academy", "cohorts"] }); },
+  });
+
   // Create course modal state
   const [isCourseModalOpen, setIsCourseModalOpen] = React.useState(false);
   const [courseError, setCourseError] = React.useState<string | null>(null);
@@ -69,20 +80,27 @@ export default function CohortDetailPage() {
     React.useState<CurriculumVersion | null>(null);
   const [curriculumWeeks, setCurriculumWeeks] = React.useState<
     { title: string; summary?: string; materials?: { kind: "link" | "document" | "video" | "repository"; title: string; url: string; description?: string }[] }[]
-  >([
-    {
-      title: "Week 1: Core Systems & Environment Setup",
-      summary: "Foundational tooling, concurrency models, and runtime setup.",
-      materials: [
-        {
-          kind: "repository",
-          title: "Starter Repository & CLI Tools",
-          url: "https://github.com/kybern-nexus/core-systems-starter",
-          description: "Repository containing template code and environment configs.",
-        },
-      ],
+  >([]);
+  const [qaCourse, setQaCourse] = React.useState<Course | null>(null);
+  const [qaUserId, setQaUserId] = React.useState("");
+  const qaEnrollment = useMutation({
+    mutationFn: () => createQAEnrollment(qaCourse!.id, { userId: qaUserId.trim() }),
+  });
+  const curriculumDiscovery = useMutation({
+    mutationFn: (courseId: string) => listCourseCurricula(courseId),
+    onSuccess: async (res) => {
+      const version = res.data[0] || null;
+      setActiveCurriculumVersion(version);
+      setCurriculumWeeks([]);
+      if (version && version.status !== "draft") {
+        try {
+          const content = await getCurriculumContent(version.id);
+          setCurriculumWeeks(content.data.weeks.map((week) => ({ title: week.title, summary: week.summary, materials: week.materials.map((material) => ({ kind: material.kind, title: material.title, url: material.url, description: material.description })) })));
+        } catch (err) { setCurriculumModalMsg(err instanceof Error ? err.message : "Unable to load curriculum content."); }
+      }
     },
-  ]);
+    onError: (err) => setCurriculumModalMsg(err.message),
+  });
   const [curriculumFeedback, setCurriculumFeedback] = React.useState("");
   const [curriculumModalMsg, setCurriculumModalMsg] = React.useState<string | null>(null);
 
@@ -93,7 +111,7 @@ export default function CohortDetailPage() {
   }, [authLoading, isAuthenticated, router]);
 
   // Query cohorts to find current cohort details
-  const { data: cohortsData, isLoading: cohortsLoading } = useQuery({
+  const { data: cohortsData, isLoading: cohortsLoading, error: cohortReadError } = useQuery({
     queryKey: ["academy", "cohorts"],
     queryFn: async () => {
       const res = await listCohorts();
@@ -107,7 +125,7 @@ export default function CohortDetailPage() {
   }, [cohortsData, cohortId]);
 
   // Query courses in this cohort
-  const { data: coursesData, isLoading: coursesLoading } = useQuery({
+  const { data: coursesData, isLoading: coursesLoading, error: courseReadError } = useQuery({
     queryKey: ["academy", "cohort", cohortId, "courses"],
     queryFn: async () => {
       const res = await listCohortCourses(cohortId);
@@ -134,6 +152,11 @@ export default function CohortDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["academy", "cohorts"] });
     },
+  });
+
+  const lifecycleMutation = useMutation({
+    mutationFn: (action: "close" | "start") => action === "close" ? closeCohortApplications(cohortId) : startCohort(cohortId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["academy", "cohorts"] }),
   });
 
   // Create Course Mutation
@@ -185,13 +208,10 @@ export default function CohortDetailPage() {
         weeks: curriculumWeeks,
       });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       setCurriculumModalMsg("Curriculum content updated successfully.");
       if (activeCurriculumVersion) {
-        setActiveCurriculumVersion({
-          ...activeCurriculumVersion,
-          updatedAt: new Date().toISOString(),
-        });
+        setActiveCurriculumVersion(res.data.version);
       }
     },
     onError: (err) => {
@@ -287,8 +307,12 @@ export default function CohortDetailPage() {
       return;
     }
 
+    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(courseCode.trim().toLowerCase())) {
+      setCourseError("Use letters, numbers and single hyphens for the course code."); return;
+    }
+
     createCourseMutation.mutate({
-      code: courseCode.trim().toUpperCase(),
+      code: courseCode.trim().toLowerCase(),
       name: courseName.trim(),
       description: courseDesc.trim(),
       leadInstructorUserId: leadInstructorId.trim(),
@@ -348,6 +372,7 @@ export default function CohortDetailPage() {
             </div>
 
             <div className="flex items-center gap-3">
+              {cohort.status === "draft" && coursesData?.length === 0 && <Button variant="secondary" size="sm" onClick={() => { scheduleMutation.reset(); setScheduleOpen(true); }}>Edit schedule</Button>}
               {cohort.status === "draft" && (
                 <Button
                   variant="secondary"
@@ -365,6 +390,13 @@ export default function CohortDetailPage() {
                   <span>Open Applications</span>
                 </Button>
               )}
+              {cohort.status === "accepting_applications" && (
+                <Button variant="secondary" size="sm" onClick={() => lifecycleMutation.mutate("close")} disabled={lifecycleMutation.isPending}>Close applications</Button>
+              )}
+              {cohort.status === "applications_closed" && (
+                <Button variant="secondary" size="sm" onClick={() => lifecycleMutation.mutate("start")} disabled={lifecycleMutation.isPending}>Start cohort</Button>
+              )}
+              {lifecycleMutation.isError && <p role="alert" className="text-sm text-status-danger">{lifecycleMutation.error.message}</p>}
               <Button
                 variant="primary"
                 size="sm"
@@ -379,6 +411,7 @@ export default function CohortDetailPage() {
         )}
       </div>
 
+      {(cohortReadError || courseReadError) && <p role="alert" className="rounded-card border border-status-danger/30 p-4 text-status-danger">{(cohortReadError || courseReadError)?.message}</p>}
       {/* Cohort Schedule Overview */}
       {cohort && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-card border border-border-default bg-surface-raised text-xs">
@@ -497,20 +530,8 @@ export default function CohortDetailPage() {
                       onClick={() => {
                         setSelectedCourseForCurriculum(course);
                         setCurriculumModalMsg(null);
-                        // If course has published version, show it
-                        if (course.publishedCurriculumVersionId) {
-                          setActiveCurriculumVersion({
-                            id: course.publishedCurriculumVersionId,
-                            courseId: course.id,
-                            versionNumber: 1,
-                            createdByUserId: course.leadInstructorAssignmentId,
-                            status: "approved",
-                            createdAt: course.createdAt,
-                            updatedAt: course.updatedAt,
-                          });
-                        } else {
-                          setActiveCurriculumVersion(null);
-                        }
+                        setActiveCurriculumVersion(null);
+                        curriculumDiscovery.mutate(course.id);
                       }}
                       className="gap-1.5"
                     >
@@ -518,6 +539,9 @@ export default function CohortDetailPage() {
                       <span>Curriculum & Review</span>
                     </Button>
 
+                    {cohort?.code.startsWith("qa-") && cohort.status === "active" && isPublished && (
+                      <Button variant="secondary" size="sm" onClick={() => { setQaCourse(course); setQaUserId(""); qaEnrollment.reset(); }}>Add QA learner</Button>
+                    )}
                     <Link
                       href={`/reports?courseId=${course.id}`}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors"
@@ -533,6 +557,38 @@ export default function CohortDetailPage() {
           </div>
         )}
       </div>
+
+      {scheduleOpen && cohort && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <form role="dialog" aria-modal="true" aria-labelledby="cohort-schedule-title" className="w-full max-w-lg space-y-4 rounded-card border border-border-default bg-surface-raised p-6" onSubmit={(event) => {
+            event.preventDefault(); const fields = new FormData(event.currentTarget);
+            const date = (name: string) => new Date(String(fields.get(name))).toISOString();
+            scheduleMutation.mutate({ expectedUpdatedAt: cohort.updatedAt, applicationsOpenAt: date("applicationsOpenAt"), applicationsCloseAt: date("applicationsCloseAt"), startsAt: date("startsAt"), endsAt: date("endsAt") });
+          }}>
+            <h2 id="cohort-schedule-title" className="text-lg font-bold">Edit draft cohort schedule</h2>
+            <p className="text-sm text-text-muted">Available before courses are created. Applications must close before teaching starts.</p>
+            {([ ["applicationsOpenAt", "Applications open", cohort.applicationsOpenAt], ["applicationsCloseAt", "Applications close", cohort.applicationsCloseAt], ["startsAt", "Teaching starts", cohort.startsAt], ["endsAt", "Teaching ends", cohort.endsAt] ] as const).map(([name, label, value]) => {
+              const local = new Date(value); const inputValue = new Date(local.getTime() - local.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+              return <label key={name} className="block text-sm">{label}<Input type="datetime-local" name={name} required defaultValue={inputValue} /></label>;
+            })}
+            {scheduleMutation.isError && <p role="alert" className="text-status-danger text-sm">{scheduleMutation.error.message}</p>}
+            <div className="flex gap-3"><Button type="submit" disabled={scheduleMutation.isPending}>Save schedule</Button><Button type="button" variant="secondary" onClick={() => setScheduleOpen(false)}>Cancel</Button></div>
+          </form>
+        </div>
+      )}
+
+      {qaCourse && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <section role="dialog" aria-modal="true" aria-labelledby="qa-enrollment-title" className="w-full max-w-lg space-y-4 rounded-card border border-border-default bg-surface-raised p-6">
+            <h2 id="qa-enrollment-title" className="text-lg font-bold">Add a QA learner</h2>
+            <p className="text-sm text-text-muted">Development test enrollment for {qaCourse.name}. Requires the server QA fixture flag. Creates no charge or receipt.</p>
+            <label className="block text-sm">Existing learner user ID<Input value={qaUserId} onChange={(e) => setQaUserId(e.target.value)} /></label>
+            {qaEnrollment.isError && <p role="alert" className="text-status-danger text-sm">{qaEnrollment.error.message}</p>}
+            {qaEnrollment.isSuccess && <p role="status" className="text-status-success text-sm">QA enrollment is active.</p>}
+            <div className="flex gap-3"><Button disabled={!qaUserId.trim() || qaEnrollment.isPending} onClick={() => qaEnrollment.mutate()}>Create QA enrollment</Button><Button variant="secondary" onClick={() => setQaCourse(null)}>Close</Button></div>
+          </section>
+        </div>
+      )}
 
       {/* Create Course Modal */}
       {isCourseModalOpen && (
@@ -571,7 +627,7 @@ export default function CohortDetailPage() {
                     Course Code *
                   </label>
                   <Input
-                    placeholder="e.g. SWE-101"
+                    placeholder="e.g. swe-101"
                     value={courseCode}
                     onChange={(e) => setCourseCode(e.target.value)}
                     required
@@ -709,7 +765,7 @@ export default function CohortDetailPage() {
             )}
 
             {/* Version Status Overview */}
-            {!activeCurriculumVersion ? (
+            {curriculumDiscovery.isPending ? <p role="status">Loading curriculum versions…</p> : !activeCurriculumVersion ? (
               <div className="p-8 text-center space-y-3 rounded-card border border-border-dashed border-border-default bg-surface-base">
                 <Layers className="h-8 w-8 text-text-muted mx-auto opacity-50" />
                 <p className="text-sm text-text-muted">

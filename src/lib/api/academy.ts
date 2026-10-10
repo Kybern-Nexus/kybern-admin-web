@@ -53,7 +53,7 @@ export async function listCohorts(params?: {
   limit?: number;
   offset?: number;
 }): Promise<CohortListSuccess> {
-  return apiClient<CohortListSuccess>("/v1/academy/cohorts", {
+  return apiClient<CohortListSuccess>("/v1/admin/academy/cohorts", {
     method: "GET",
     searchParams: params,
   });
@@ -133,7 +133,7 @@ export async function listCohortCourses(
   params?: { limit?: number; offset?: number }
 ): Promise<components["schemas"]["CourseListSuccess"]> {
   return apiClient<components["schemas"]["CourseListSuccess"]>(
-    `/v1/academy/cohorts/${cohortId}/courses`,
+    `/v1/admin/academy/cohorts/${cohortId}/courses`,
     {
       method: "GET",
       searchParams: params,
@@ -462,4 +462,47 @@ export async function listWorkforceMembers(params?: {
       searchParams: params,
     }
   );
+}
+
+export async function closeCohortApplications(cohortId: string): Promise<CohortSuccess> {
+  return apiClient<CohortSuccess>(`/v1/academy/cohorts/${cohortId}/close-applications`, { method: "POST" });
+}
+export async function startCohort(cohortId: string): Promise<CohortSuccess> {
+  return apiClient<CohortSuccess>(`/v1/academy/cohorts/${cohortId}/start`, { method: "POST" });
+}
+
+export async function listCourseCurricula(courseId: string, params?: { limit?: number; offset?: number }): Promise<components["schemas"]["CurriculumListSuccess"]> {
+  return apiClient<components["schemas"]["CurriculumListSuccess"]>(`/v1/academy/courses/${courseId}/curricula`, { method: "GET", searchParams: params });
+}
+
+export async function createQAEnrollment(courseId: string, data: components["schemas"]["CreateQAEnrollmentRequest"]): Promise<components["schemas"]["QAEnrollmentSuccess"]> {
+  return apiClient<components["schemas"]["QAEnrollmentSuccess"]>(`/v1/admin/academy/qa/courses/${courseId}/enrollments`, { method: "POST", body: data });
+}
+
+export async function updateCohortSchedule(cohortId: string, data: components["schemas"]["UpdateCohortScheduleRequest"]): Promise<CohortSuccess> {
+  return apiClient<CohortSuccess>(`/v1/academy/cohorts/${cohortId}/schedule`, { method: "PUT", body: data });
+}
+
+export async function listCourseClassSessions(courseId: string): Promise<components["schemas"]["ClassSessionListSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionListSuccess"]>(`/v1/academy/courses/${encodeURIComponent(courseId)}/sessions`, { method: "GET" });
+}
+
+export async function createClassSession(courseId: string, data: components["schemas"]["CreateClassSessionRequest"]): Promise<components["schemas"]["ClassSessionSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionSuccess"]>(`/v1/academy/courses/${encodeURIComponent(courseId)}/sessions`, { method: "POST", body: data });
+}
+
+export async function getClassSession(sessionId: string): Promise<components["schemas"]["ClassSessionSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionSuccess"]>(`/v1/academy/sessions/${encodeURIComponent(sessionId)}`, { method: "GET" });
+}
+
+export async function rescheduleClassSession(sessionId: string, data: components["schemas"]["RescheduleClassSessionRequest"]): Promise<components["schemas"]["ClassSessionSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionSuccess"]>(`/v1/academy/sessions/${encodeURIComponent(sessionId)}/reschedule`, { method: "POST", body: data });
+}
+
+export async function cancelClassSession(sessionId: string, data: components["schemas"]["CancelClassSessionRequest"]): Promise<components["schemas"]["ClassSessionSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionSuccess"]>(`/v1/academy/sessions/${encodeURIComponent(sessionId)}/cancel`, { method: "POST", body: data });
+}
+
+export async function addClassSessionRecording(sessionId: string, data: components["schemas"]["PublishSessionRecordingRequest"]): Promise<components["schemas"]["ClassSessionSuccess"]> {
+  return apiClient<components["schemas"]["ClassSessionSuccess"]>(`/v1/academy/sessions/${encodeURIComponent(sessionId)}/recordings`, { method: "POST", body: data });
 }

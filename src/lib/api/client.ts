@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 import { parseErrorResponse } from "@/lib/errors";
-import { getCsrfToken } from "@/lib/auth/csrf";
+import { clearCsrfToken, getCsrfToken } from "@/lib/auth/csrf";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -29,7 +29,7 @@ function generateRequestId(): string {
  */
 export async function apiClient<T>(
   path: string,
-  options: ApiRequestOptions = {}
+  options: ApiRequestOptions = {},
 ): Promise<T> {
   const {
     method = "GET",
@@ -40,15 +40,7 @@ export async function apiClient<T>(
     searchParams,
   } = options;
 
-  let baseOrigin = env.NEXT_PUBLIC_API_ORIGIN.replace(/\/$/, "");
-  if (
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1") &&
-    baseOrigin.includes("ngrok")
-  ) {
-    baseOrigin = "http://localhost:8080";
-  }
+  const baseOrigin = env.NEXT_PUBLIC_API_ORIGIN.replace(/\/$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const fullUrl = new URL(`${baseOrigin}${normalizedPath}`);
 
@@ -95,6 +87,27 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const error = await parseErrorResponse(response, requestId);
+    const publicAuth =
+      normalizedPath === "/v1/auth/login" ||
+      normalizedPath.startsWith("/v1/auth/password-reset/") ||
+      normalizedPath.startsWith("/v1/auth/password-setup/") ||
+      normalizedPath.startsWith("/v1/auth/email-verification/") ||
+      normalizedPath === "/v1/identity/invitations/accept";
+    if (
+      !publicAuth &&
+      typeof window !== "undefined" &&
+      (error.status === 401 || error.code === "CSRF_VALIDATION_FAILED")
+    ) {
+      clearCsrfToken();
+      window.dispatchEvent(
+        new CustomEvent("kybern:session-invalid", {
+          detail: {
+            reason:
+              error.code === "CSRF_VALIDATION_FAILED" ? "csrf" : "expired",
+          },
+        }),
+      );
+    }
     throw error;
   }
 
