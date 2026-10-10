@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -33,7 +34,10 @@ import {
   Loader2,
 } from "lucide-react";
 
-const consultingTransitions: Record<ConsultingLeadStatus, ConsultingLeadStatus[]> = {
+const consultingTransitions: Record<
+  ConsultingLeadStatus,
+  ConsultingLeadStatus[]
+> = {
   new: ["contacted", "spam"],
   contacted: ["qualified", "lost", "spam"],
   qualified: ["proposal_sent", "lost"],
@@ -59,7 +63,9 @@ export default function ConsultingPage() {
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [stageFilter, setStageFilter] = React.useState<string>("all");
-  const [selectedLeadId, setSelectedLeadId] = React.useState<string | null>(null);
+  const [selectedLeadId, setSelectedLeadId] = React.useState<string | null>(
+    null,
+  );
 
   // Modals
   const [helpOpen, setHelpOpen] = React.useState(false);
@@ -68,7 +74,8 @@ export default function ConsultingPage() {
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
   // Forms
-  const [newStatus, setNewStatus] = React.useState<ConsultingLeadStatus>("contacted");
+  const [newStatus, setNewStatus] =
+    React.useState<ConsultingLeadStatus>("contacted");
   const [statusReason, setStatusReason] = React.useState("");
   const [assignedUserId, setAssignedUserId] = React.useState<string>("");
   const [assignReason, setAssignReason] = React.useState("");
@@ -85,11 +92,15 @@ export default function ConsultingPage() {
     data: leadsData,
     isLoading: leadsLoading,
     error: leadsError,
+    refetch: retryLeads,
   } = useQuery({
     queryKey: ["consulting", "leads", stageFilter],
     queryFn: async () => {
       const res = await listConsultingLeads({
-        status: stageFilter === "all" ? undefined : (stageFilter as ConsultingLeadStatus),
+        status:
+          stageFilter === "all"
+            ? undefined
+            : (stageFilter as ConsultingLeadStatus),
         limit: 100,
       });
       return res.data || [];
@@ -117,7 +128,8 @@ export default function ConsultingPage() {
   });
 
   const leads = leadsData || [];
-  const selectedLead = leadDetailData?.lead || leads.find((l) => l.id === selectedLeadId);
+  const selectedLead =
+    leadDetailData?.lead || leads.find((l) => l.id === selectedLeadId);
 
   // Mutations
   const addNoteMutation = useMutation({
@@ -125,7 +137,9 @@ export default function ConsultingPage() {
       return await addConsultingLeadNote(leadId, { body });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["consulting", "lead", selectedLeadId] });
+      queryClient.invalidateQueries({
+        queryKey: ["consulting", "lead", selectedLeadId],
+      });
       setNewNoteBody("");
       showToast("Note added to enquiry record.");
     },
@@ -211,18 +225,24 @@ export default function ConsultingPage() {
       fullName.includes(query) ||
       l.company.toLowerCase().includes(query) ||
       l.email.toLowerCase().includes(query);
-    const matchesStage = stageFilter === "all" ? true : l.status === stageFilter;
+    const matchesStage =
+      stageFilter === "all" ? true : l.status === stageFilter;
     return matchesSearch && matchesStage;
   });
 
-  const openCount = leads.filter((l) => !["won", "lost", "spam"].includes(l.status)).length;
+  const openCount = leads.filter(
+    (l) => !["won", "lost", "spam"].includes(l.status),
+  ).length;
   const newCount = leads.filter((l) => l.status === "new").length;
   const qualifiedCount = leads.filter((l) => l.status === "qualified").length;
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoteBody.trim() || !selectedLead) return;
-    addNoteMutation.mutate({ leadId: selectedLead.id, body: newNoteBody.trim() });
+    addNoteMutation.mutate({
+      leadId: selectedLead.id,
+      body: newNoteBody.trim(),
+    });
   };
 
   const handleUpdateStatus = (e: React.FormEvent) => {
@@ -269,7 +289,7 @@ export default function ConsultingPage() {
     const assignmentHistory = leadDetailData?.assignmentHistory || [];
 
     const assignedMember = workforceMembers?.find(
-      (m) => m.identityUserId === selectedLead.assignedToUserId
+      (m) => m.identityUserId === selectedLead.assignedToUserId,
     );
 
     return (
@@ -292,10 +312,13 @@ export default function ConsultingPage() {
         {/* Lead Title & Actions */}
         <div className="between wrap pagehead">
           <div>
-            <span className="eyebrow">CONSULTING ENQUIRY &middot; {selectedLead.id.slice(0, 8)}</span>
+            <span className="eyebrow">
+              CONSULTING ENQUIRY &middot; {selectedLead.id.slice(0, 8)}
+            </span>
             <h1>{`${selectedLead.firstName} ${selectedLead.lastName}`}</h1>
             <p>
-              {selectedLead.role} at {selectedLead.company} &middot; {selectedLead.email}
+              {selectedLead.role} at {selectedLead.company} &middot;{" "}
+              {selectedLead.email}
             </p>
           </div>
           <div className="row wrap gap-3">
@@ -304,10 +327,10 @@ export default function ConsultingPage() {
                 selectedLead.status === "won"
                   ? "green"
                   : selectedLead.status === "new"
-                  ? "gold"
-                  : selectedLead.status === "lost"
-                  ? "red"
-                  : "blue"
+                    ? "gold"
+                    : selectedLead.status === "lost"
+                      ? "red"
+                      : "blue"
               }`}
             >
               {consultingLabels[selectedLead.status]}
@@ -339,7 +362,9 @@ export default function ConsultingPage() {
               }}
             >
               <User className="w-3.5 h-3.5" />
-              <span>{selectedLead.assignedToUserId ? "Reassign" : "Assign owner"}</span>
+              <span>
+                {selectedLead.assignedToUserId ? "Reassign" : "Assign owner"}
+              </span>
             </button>
           </div>
         </div>
@@ -358,7 +383,10 @@ export default function ConsultingPage() {
                 </div>
                 <div>
                   <span className="small muted block">Email</span>
-                  <a href={`mailto:${selectedLead.email}`} className="arrowlink">
+                  <a
+                    href={`mailto:${selectedLead.email}`}
+                    className="arrowlink"
+                  >
                     {selectedLead.email}
                   </a>
                 </div>
@@ -373,25 +401,34 @@ export default function ConsultingPage() {
                 <div>
                   <span className="small muted block">Submitted</span>
                   <span className="small">
-                    {new Date(selectedLead.submittedAt).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {new Date(selectedLead.submittedAt).toLocaleDateString(
+                      "en-GB",
+                      {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      },
+                    )}
                   </span>
                 </div>
                 <div>
                   <span className="small muted block">Lead owner</span>
                   <span className="small font-medium">
-                    {assignedMember ? `Staff member (${assignedMember.relationship})` : (selectedLead.assignedToUserId ? "Assigned" : "Unassigned")}
+                    {assignedMember
+                      ? `Staff member (${assignedMember.relationship})`
+                      : selectedLead.assignedToUserId
+                        ? "Assigned"
+                        : "Unassigned"}
                   </span>
                 </div>
               </div>
 
               <div className="mt-6 pt-4 border-t border-border-default">
-                <span className="small muted block mb-2 font-medium">Initial enquiry message</span>
+                <span className="small muted block mb-2 font-medium">
+                  Initial enquiry message
+                </span>
                 <div className="p-4 rounded-card bg-surface-subtle border border-border-default text-sm whitespace-pre-line leading-relaxed">
                   {selectedLead.message}
                 </div>
@@ -405,7 +442,8 @@ export default function ConsultingPage() {
                 <span className="small muted">{notes.length} notes</span>
               </div>
               <p className="small muted mt-1">
-                Internal team observations and context from discovery conversations.
+                Internal team observations and context from discovery
+                conversations.
               </p>
 
               <form onSubmit={handleAddNote} className="mt-4 space-y-3">
@@ -482,7 +520,10 @@ export default function ConsultingPage() {
                   )}
                 </div>
                 <div className="p-3 rounded-control bg-surface-subtle border border-border-default text-xs text-muted">
-                  Concurrency Version: <b className="text-text-primary mono">v{selectedLead.version}</b>
+                  Concurrency Version:{" "}
+                  <b className="text-text-primary mono">
+                    v{selectedLead.version}
+                  </b>
                 </div>
               </div>
             </div>
@@ -495,18 +536,25 @@ export default function ConsultingPage() {
               </p>
 
               <div className="mt-4 space-y-3">
-                {statusHistory.length === 0 && assignmentHistory.length === 0 ? (
+                {statusHistory.length === 0 &&
+                assignmentHistory.length === 0 ? (
                   <div className="py-6 text-center text-muted small">
                     Enquiry created &middot; Version 1
                   </div>
                 ) : (
                   <>
                     {statusHistory.map((h) => (
-                      <div key={h.id} className="border-l-2 border-primary/40 pl-3 py-1 space-y-0.5">
+                      <div
+                        key={h.id}
+                        className="border-l-2 border-primary/40 pl-3 py-1 space-y-0.5"
+                      >
                         <b className="text-xs block">
-                          Stage: {consultingLabels[h.from]} &rarr; {consultingLabels[h.to]}
+                          Stage: {consultingLabels[h.from]} &rarr;{" "}
+                          {consultingLabels[h.to]}
                         </b>
-                        <p className="text-xs text-muted italic">&ldquo;{h.reason}&rdquo;</p>
+                        <p className="text-xs text-muted italic">
+                          &ldquo;{h.reason}&rdquo;
+                        </p>
                         <span className="small muted block text-[10px]">
                           {new Date(h.createdAt).toLocaleDateString("en-GB", {
                             day: "numeric",
@@ -518,11 +566,19 @@ export default function ConsultingPage() {
                       </div>
                     ))}
                     {assignmentHistory.map((a) => (
-                      <div key={a.id} className="border-l-2 border-border-default pl-3 py-1 space-y-0.5">
+                      <div
+                        key={a.id}
+                        className="border-l-2 border-border-default pl-3 py-1 space-y-0.5"
+                      >
                         <b className="text-xs block">
-                          Assignment: {a.toUserId ? `Assigned to ${a.toUserId.slice(0, 8)}` : "Unassigned"}
+                          Assignment:{" "}
+                          {a.toUserId
+                            ? `Assigned to ${a.toUserId.slice(0, 8)}`
+                            : "Unassigned"}
                         </b>
-                        <p className="text-xs text-muted italic">&ldquo;{a.reason}&rdquo;</p>
+                        <p className="text-xs text-muted italic">
+                          &ldquo;{a.reason}&rdquo;
+                        </p>
                         <span className="small muted block text-[10px]">
                           {new Date(a.createdAt).toLocaleDateString("en-GB", {
                             day: "numeric",
@@ -564,11 +620,15 @@ export default function ConsultingPage() {
 
               <form onSubmit={handleUpdateStatus} className="space-y-4">
                 <div>
-                  <label className="small muted block mb-1">Destination stage</label>
+                  <label className="small muted block mb-1">
+                    Destination stage
+                  </label>
                   <select
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
                     value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value as ConsultingLeadStatus)}
+                    onChange={(e) =>
+                      setNewStatus(e.target.value as ConsultingLeadStatus)
+                    }
                   >
                     {allowedTransitions.map((t) => (
                       <option key={t} value={t}>
@@ -601,10 +661,14 @@ export default function ConsultingPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={changeStatusMutation.isPending || !statusReason.trim()}
+                    disabled={
+                      changeStatusMutation.isPending || !statusReason.trim()
+                    }
                     className="btn primary"
                   >
-                    {changeStatusMutation.isPending ? "Confirming..." : "Confirm stage change"}
+                    {changeStatusMutation.isPending
+                      ? "Confirming..."
+                      : "Confirm stage change"}
                   </button>
                 </div>
               </form>
@@ -636,7 +700,9 @@ export default function ConsultingPage() {
 
               <form onSubmit={handleUpdateAssignee} className="space-y-4">
                 <div>
-                  <label className="small muted block mb-1">Assigned staff member</label>
+                  <label className="small muted block mb-1">
+                    Assigned staff member
+                  </label>
                   <select
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
                     value={assignedUserId}
@@ -645,7 +711,8 @@ export default function ConsultingPage() {
                     <option value="">— Unassigned —</option>
                     {(workforceMembers || []).map((m) => (
                       <option key={m.identityUserId} value={m.identityUserId}>
-                        Staff member ({m.relationship} - {m.identityUserId.slice(0, 8)})
+                        Staff member ({m.relationship} -{" "}
+                        {m.identityUserId.slice(0, 8)})
                       </option>
                     ))}
                   </select>
@@ -674,10 +741,14 @@ export default function ConsultingPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={assignLeadMutation.isPending || !assignReason.trim()}
+                    disabled={
+                      assignLeadMutation.isPending || !assignReason.trim()
+                    }
                     className="btn primary"
                   >
-                    {assignLeadMutation.isPending ? "Assigning..." : "Save assignment"}
+                    {assignLeadMutation.isPending
+                      ? "Assigning..."
+                      : "Save assignment"}
                   </button>
                 </div>
               </form>
@@ -689,6 +760,15 @@ export default function ConsultingPage() {
   }
 
   // List View
+  if (leadsError)
+    return (
+      <QueryState
+        loading={false}
+        error={leadsError}
+        retry={() => void retryLeads()}
+      />
+    );
+
   return (
     <div className="stack">
       {toastMessage && (
@@ -702,7 +782,10 @@ export default function ConsultingPage() {
         <div>
           <span className="eyebrow">CONSULTING MANAGEMENT</span>
           <h1>Client enquiries & proposals.</h1>
-          <p>Private enterprise engagements, technical coaching, and advisory leads.</p>
+          <p>
+            Private enterprise engagements, technical coaching, and advisory
+            leads.
+          </p>
         </div>
         <div className="row wrap">
           <button
@@ -812,12 +895,17 @@ export default function ConsultingPage() {
               ) : filteredLeads.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
-                    No consulting enquiries found. When prospective clients submit enquiries, they will appear here with version tracking and audited stage transitions.
+                    No consulting enquiries found. When prospective clients
+                    submit enquiries, they will appear here with version
+                    tracking and audited stage transitions.
                   </td>
                 </tr>
               ) : (
                 filteredLeads.map((l) => (
-                  <tr key={l.id} className="hover:bg-surface-subtle/50 transition-colors">
+                  <tr
+                    key={l.id}
+                    className="hover:bg-surface-subtle/50 transition-colors"
+                  >
                     <td>
                       <strong>{`${l.firstName} ${l.lastName}`}</strong>
                       <small className="mono block text-muted">{l.email}</small>
@@ -832,10 +920,10 @@ export default function ConsultingPage() {
                           l.status === "won"
                             ? "green"
                             : l.status === "new"
-                            ? "gold"
-                            : l.status === "lost"
-                            ? "red"
-                            : "blue"
+                              ? "gold"
+                              : l.status === "lost"
+                                ? "red"
+                                : "blue"
                         }`}
                       >
                         {consultingLabels[l.status]}
@@ -843,7 +931,9 @@ export default function ConsultingPage() {
                     </td>
                     <td>
                       {l.assignedToUserId ? (
-                        <span className="small text-muted">{l.assignedToUserId.slice(0, 8)}</span>
+                        <span className="small text-muted">
+                          {l.assignedToUserId.slice(0, 8)}
+                        </span>
                       ) : (
                         <span className="small muted">Unassigned</span>
                       )}
@@ -879,23 +969,45 @@ export default function ConsultingPage() {
           <div className="card modal-card p-6 max-w-lg w-full space-y-4">
             <div className="between">
               <h2>Consulting pipeline rules</h2>
-              <button type="button" onClick={() => setHelpOpen(false)} className="iconbtn">
+              <button
+                type="button"
+                onClick={() => setHelpOpen(false)}
+                className="iconbtn"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="space-y-3 text-sm leading-relaxed text-muted">
               <p>
-                <strong className="text-text-primary">1. Strict Concurrency:</strong> Every status transition or assignment sends an <code className="mono">expectedVersion</code> token. If another administrator modified the enquiry, the mutation fails with a 409 Conflict.
+                <strong className="text-text-primary">
+                  1. Strict Concurrency:
+                </strong>{" "}
+                Every status transition or assignment sends an{" "}
+                <code className="mono">expectedVersion</code> token. If another
+                administrator modified the enquiry, the mutation fails with a
+                409 Conflict.
               </p>
               <p>
-                <strong className="text-text-primary">2. Audited Transitions:</strong> Stage movements cannot be made silently. A reason is permanently recorded to the timeline.
+                <strong className="text-text-primary">
+                  2. Audited Transitions:
+                </strong>{" "}
+                Stage movements cannot be made silently. A reason is permanently
+                recorded to the timeline.
               </p>
               <p>
-                <strong className="text-text-primary">3. Private Context:</strong> Consulting enquiries and client information are strictly confidential and only accessible to platform administrators.
+                <strong className="text-text-primary">
+                  3. Private Context:
+                </strong>{" "}
+                Consulting enquiries and client information are strictly
+                confidential and only accessible to platform administrators.
               </p>
             </div>
             <div className="flex justify-end pt-2">
-              <button type="button" className="btn primary" onClick={() => setHelpOpen(false)}>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => setHelpOpen(false)}
+              >
                 Understood
               </button>
             </div>

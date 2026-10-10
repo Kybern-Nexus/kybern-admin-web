@@ -10,6 +10,7 @@ import {
   requestRecovery,
   type RecoveryKind,
 } from "@/lib/api/auth";
+import { useAuth } from "@/hooks/use-auth";
 import { isKybernApiError } from "@/lib/errors";
 import { AuthFrame, PasswordField } from "./auth-frame";
 
@@ -22,6 +23,7 @@ export function AccountFlow({
   request?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const { logout } = useAuth();
   const isInvitation = kind === "invitation" || kind === "staff-invitation";
   const token = useRef("");
   const loaded = useRef(false);
@@ -102,7 +104,10 @@ export function AccountFlow({
         });
       else await confirmRecovery(kind, token.current, password);
       if (!request && (kind === "reset" || kind === "first-login")) {
-        queryClient.clear();
+        queryClient.removeQueries({
+          predicate: (query) =>
+            query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+        });
         queryClient.setQueryData(["auth", "me"], null);
       }
       token.current = "";
@@ -281,6 +286,26 @@ export function AccountFlow({
                     ? "Accept invitation"
                     : "Save password"}
           </button>
+          {kind === "first-login" && (
+            <button
+              type="button"
+              className="btn w-full mt-4"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await logout();
+                  window.location.assign("/login?reauth=1");
+                } catch {
+                  setError("We couldn’t end your session. Try again.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Sign out
+            </button>
+          )}
           <Link className="auth-return" href="/login?reauth=1">
             Back to sign in
           </Link>

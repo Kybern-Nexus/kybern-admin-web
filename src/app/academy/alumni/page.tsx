@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import Link from "next/link";
@@ -44,7 +45,12 @@ export default function AlumniManagementPage() {
     }
   }, [authLoading, isAuthenticated, router]);
 
-  const { data: alumni, isLoading } = useQuery({
+  const {
+    data: alumni,
+    isLoading,
+    error: fetchError,
+    refetch,
+  } = useQuery({
     queryKey: ["admin", "academy", "alumni"],
     queryFn: async () => {
       const res = await listAlumni();
@@ -72,11 +78,13 @@ export default function AlumniManagementPage() {
       setSuccessBanner("Alumni profile unpublished successfully.");
       setSelectedProfileForUnpublish(null);
       setUnpublishReason("");
-      queryClient.invalidateQueries({ queryKey: ["admin", "academy", "alumni"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "academy", "alumni"],
+      });
     },
     onError: (err) => {
       setModalError(
-        isKybernApiError(err) ? err.message : "Failed to unpublish profile."
+        isKybernApiError(err) ? err.message : "Failed to unpublish profile.",
       );
     },
   });
@@ -90,9 +98,18 @@ export default function AlumniManagementPage() {
         a.displayName.toLowerCase().includes(q) ||
         a.slug.toLowerCase().includes(q) ||
         a.cohortName.toLowerCase().includes(q) ||
-        a.capstoneTitle.toLowerCase().includes(q)
+        a.capstoneTitle.toLowerCase().includes(q),
     );
   }, [alumni, searchQuery]);
+
+  if (fetchError)
+    return (
+      <QueryState
+        loading={false}
+        error={fetchError}
+        retry={() => void refetch()}
+      />
+    );
 
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
@@ -106,7 +123,8 @@ export default function AlumniManagementPage() {
             <span>Alumni Directory & Verification Management</span>
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Manage public graduate directories, credentials verification, and alumni profile visibility.
+            Manage public graduate directories, credentials verification, and
+            alumni profile visibility.
           </p>
         </div>
       </div>
@@ -284,9 +302,11 @@ export default function AlumniManagementPage() {
             <p className="text-xs text-text-muted">
               Soft-unpublishing removes{" "}
               <strong className="text-text-primary">
-                {selectedProfileForUnpublish.displayName} (@{selectedProfileForUnpublish.slug})
+                {selectedProfileForUnpublish.displayName} (@
+                {selectedProfileForUnpublish.slug})
               </strong>{" "}
-              from public directories while retaining full graduation history for audit verification.
+              from public directories while retaining full graduation history
+              for audit verification.
             </p>
 
             {modalError && (

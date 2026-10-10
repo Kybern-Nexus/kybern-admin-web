@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -89,6 +90,7 @@ export default function DeliveryOperationsPage() {
     data: overviewData,
     isLoading: overviewLoading,
     error: overviewError,
+    refetch: refetchOverview,
   } = useQuery({
     queryKey: ["academy-overview"],
     queryFn: () => getAcademyOverviewReport(),
@@ -408,6 +410,15 @@ export default function DeliveryOperationsPage() {
       });
     }
   };
+
+  if (overviewError)
+    return (
+      <QueryState
+        loading={false}
+        error={overviewError}
+        retry={() => void refetchOverview()}
+      />
+    );
 
   return (
     <div className="stack">

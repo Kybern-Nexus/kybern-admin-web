@@ -1,4 +1,7 @@
 "use client";
+import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
+import { X } from "lucide-react";
+import { AccountName } from "@/components/account/account-name";
 
 import { NotificationBell } from "./notification-bell";
 import * as React from "react";
@@ -151,6 +154,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const {
     user,
     isAuthenticated,
+    mustChangePassword,
     isLoading,
     sessionError,
     refetchUser,
@@ -175,6 +179,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   // Mobile sidebar state
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const sidebarRef = React.useRef<HTMLElement>(null);
+  const backgroundRef = React.useRef<HTMLDivElement>(null);
+  useMobileNavigation(
+    mobileOpen,
+    () => setMobileOpen(false),
+    sidebarRef,
+    backgroundRef,
+    680,
+    `${pathname}:${isAuthenticated}`,
+  );
 
   // Search modal state
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -288,6 +302,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, sessionError, isAuthenticated, isAuthPage, pathname, router]);
 
+  React.useEffect(() => {
+    if (!isLoading && isAuthenticated && mustChangePassword && !isAuthPage) {
+      router.replace(
+        `/first-login-password?redirect=${encodeURIComponent(pathname)}`,
+      );
+    }
+  }, [
+    isLoading,
+    isAuthenticated,
+    mustChangePassword,
+    isAuthPage,
+    pathname,
+    router,
+  ]);
+
   if (isAuthPage) {
     return <>{children}</>;
   }
@@ -319,7 +348,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || mustChangePassword) {
     return null;
   }
 
@@ -351,6 +380,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Sidebar */}
       <aside
         id="sidebar"
+        ref={sidebarRef}
+        tabIndex={-1}
         className={`sidebar ${mobileOpen ? "open" : ""}`}
         aria-label="Admin sidebar"
       >
@@ -363,6 +394,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
 
+        <button
+          className="iconbtn mobileonly mobile-nav-close"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        >
+          <X className="w-4 h-4" />
+        </button>
         {/* Workspace selector / context */}
         <div className="workspace row">
           <span className="tileicon">
@@ -457,7 +495,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {user?.email.slice(0, 2).toUpperCase() || "KY"}
             </span>
             <div className="grow min-w-0">
-              <b className="text-xs truncate block">{user?.email}</b>
+              <b className="text-xs truncate block">
+                <AccountName fallback={user?.email ?? ""} />
+              </b>
               <p className="muted text-[10px]">Profile & settings</p>
             </div>
             <ChevronRight className="w-4 h-4" />
@@ -466,7 +506,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main shell container */}
-      <div className="shell">
+      <div ref={backgroundRef} className="shell">
         {/* Topbar */}
         <header className="topbar">
           <div className="row crumb">
@@ -475,6 +515,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               className="iconbtn mobileonly"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
+              aria-expanded={mobileOpen}
+              aria-controls="sidebar"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -523,7 +565,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               aria-label="Sign out of admin workspace"
             >
               <LogOut className="w-4 h-4" />
-              <span>{loggingOut ? "Signing out…" : "Sign out"}</span>
+              <span className="logout-label">
+                {loggingOut ? "Signing out…" : "Sign out"}
+              </span>
             </button>
           </div>
         </header>

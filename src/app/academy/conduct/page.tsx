@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import Link from "next/link";
@@ -64,7 +65,12 @@ export default function StudentConductPage() {
   const [resolveError, setResolveError] = React.useState<string | null>(null);
 
   // Query: Academy overview courses
-  const { data: overviewData, isLoading: overviewLoading } = useQuery({
+  const {
+    data: overviewData,
+    isLoading: overviewLoading,
+    error: overviewError,
+    refetch: retryOverview,
+  } = useQuery({
     queryKey: ["academy-overview"],
     queryFn: () => getAcademyOverviewReport(),
   });
@@ -233,6 +239,15 @@ export default function StudentConductPage() {
   const selectedEnrollmentObj = enrollments.find(
     (e) => e.enrollmentId === selectedEnrollmentId,
   );
+
+  if (overviewError)
+    return (
+      <QueryState
+        loading={false}
+        error={overviewError}
+        retry={() => void retryOverview()}
+      />
+    );
 
   return (
     <div className="stack">

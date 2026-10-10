@@ -20,6 +20,7 @@ import { KybernApiError } from "@/lib/errors";
 
 const auth = vi.hoisted(() => ({
   isAuthenticated: true,
+  mustChangePassword: false,
   user: { id: "admin-user" },
 }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => auth }));

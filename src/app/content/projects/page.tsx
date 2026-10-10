@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -75,6 +76,7 @@ export default function ProjectPortfolioPage() {
     data: projectsData,
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["content", "projects", filter],
     queryFn: async () => {
@@ -315,6 +317,11 @@ export default function ProjectPortfolioPage() {
   const unpublishedCount = projects.filter(
     (p) => p.status === "unpublished",
   ).length;
+
+  if (error)
+    return (
+      <QueryState loading={false} error={error} retry={() => void refetch()} />
+    );
 
   return (
     <div className="stack">

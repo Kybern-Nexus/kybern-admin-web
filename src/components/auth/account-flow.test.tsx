@@ -22,6 +22,7 @@ vi.mock("@/lib/api/auth", () => ({
   confirmRecovery: vi.fn(),
   requestRecovery: vi.fn(),
 }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ logout: vi.fn() }) }));
 const token = "a".repeat(43);
 const password = "staff initial password example";
 function mount() {

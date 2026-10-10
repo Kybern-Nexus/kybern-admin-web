@@ -13,7 +13,11 @@ import { getAcademyOverviewReport } from "@/lib/api/academy";
 import { reportingFixture as fixture } from "@/test/reporting-fixtures";
 import { KybernApiError } from "@/lib/errors";
 
-const auth = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }));
+const auth = vi.hoisted(() => ({
+  isAuthenticated: true,
+  mustChangePassword: false,
+  isLoading: false,
+}));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => auth }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
