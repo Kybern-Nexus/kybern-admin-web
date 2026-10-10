@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationBell } from "./notification-bell";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -486,6 +487,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="topactions">
+            <NotificationBell />
             <button
               type="button"
               className="btn searchbtn"
