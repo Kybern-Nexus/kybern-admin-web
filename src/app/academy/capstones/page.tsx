@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,21 +12,16 @@ import {
 } from "@/lib/api/academy";
 import { AcademyNav } from "@/components/academy/academy-nav";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Dialog } from "@/components/ui/dialog";
 import {
   Award,
-  CheckCircle2,
-  AlertCircle,
   ExternalLink,
   Code2,
   Globe,
   FileCode2,
   Check,
   X,
-  History,
-  Clock,
   Sparkles,
-  ArrowRight,
 } from "lucide-react";
 import { isKybernApiError } from "@/lib/errors";
 
@@ -36,7 +30,10 @@ export default function CapstoneGraduationPage() {
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
-  const [selectedCapstone, setSelectedCapstone] = React.useState<Capstone | null>(null);
+  const [offset, setOffset] = React.useState(0);
+  const pageSize = 20;
+  const [selectedCapstone, setSelectedCapstone] =
+    React.useState<Capstone | null>(null);
   const [reviewFeedback, setReviewFeedback] = React.useState("");
   const [decisionModalType, setDecisionModalType] = React.useState<
     "approve" | "changes" | null
@@ -50,14 +47,20 @@ export default function CapstoneGraduationPage() {
     }
   }, [authLoading, isAuthenticated, router]);
 
-  const { data: capstones, isLoading } = useQuery({
-    queryKey: ["admin", "academy", "capstones"],
+  const {
+    data: page,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["admin", "academy", "capstones", offset],
     queryFn: async () => {
-      const res = await listSubmittedCapstones();
-      return res.data || [];
+      return listSubmittedCapstones({ limit: pageSize, offset });
     },
     enabled: isAuthenticated,
   });
+
+  const capstones = page?.data ?? [];
 
   // Approve and Graduate Mutation
   const approveMutation = useMutation({
@@ -77,16 +80,20 @@ export default function CapstoneGraduationPage() {
     },
     onSuccess: (res) => {
       setSuccessBanner(
-        `Graduation approved! Student has been granted graduate credentials and alumni profile ${res.data.alumni.slug} has been generated.`
+        `Graduation approved. The learner can download their certificate, and alumni profile ${res.data.alumni.slug} is published.`,
       );
       setDecisionModalType(null);
       setSelectedCapstone(null);
       setReviewFeedback("");
-      queryClient.invalidateQueries({ queryKey: ["admin", "academy", "capstones"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "academy", "capstones"],
+      });
     },
     onError: (err) => {
       setModalError(
-        isKybernApiError(err) ? err.message : "Failed to approve capstone graduation."
+        isKybernApiError(err)
+          ? err.message
+          : "Failed to approve capstone graduation.",
       );
     },
   });
@@ -108,15 +115,19 @@ export default function CapstoneGraduationPage() {
       });
     },
     onSuccess: () => {
-      setSuccessBanner("Change requests submitted to learner with durable feedback.");
+      setSuccessBanner(
+        "Your feedback has been saved. The learner can submit an updated revision.",
+      );
       setDecisionModalType(null);
       setSelectedCapstone(null);
       setReviewFeedback("");
-      queryClient.invalidateQueries({ queryKey: ["admin", "academy", "capstones"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "academy", "capstones"],
+      });
     },
     onError: (err) => {
       setModalError(
-        isKybernApiError(err) ? err.message : "Failed to request changes."
+        isKybernApiError(err) ? err.message : "Failed to request changes.",
       );
     },
   });
@@ -133,7 +144,8 @@ export default function CapstoneGraduationPage() {
             <span>Capstone Projects & Graduation Decisions</span>
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Review final capstone architecture, inspect live demos and repositories, and issue atomic graduation decisions.
+            Record graduation decisions for submitted capstones and publish
+            approved graduates.
           </p>
         </div>
       </div>
@@ -150,6 +162,7 @@ export default function CapstoneGraduationPage() {
           <button
             type="button"
             onClick={() => setSuccessBanner(null)}
+            aria-label="Dismiss confirmation"
             className="text-status-success hover:opacity-75"
           >
             ✕
@@ -161,7 +174,7 @@ export default function CapstoneGraduationPage() {
       <div className="rounded-card border border-border-default bg-surface-raised shadow-xs overflow-hidden">
         <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">
           <h2 className="text-base font-bold text-text-primary">
-            Awaiting Graduation Decision ({capstones?.length || 0})
+            Awaiting Graduation Decision ({page?.meta.total ?? 0})
           </h2>
           <span className="text-xs text-text-muted">
             Ordered oldest submitted revision first
@@ -169,10 +182,29 @@ export default function CapstoneGraduationPage() {
         </div>
 
         {isLoading ? (
-          <div className="p-12 text-center text-sm text-text-muted">
+          <div
+            role="status"
+            className="p-12 text-center text-sm text-text-muted"
+          >
             Loading submitted capstone projects...
           </div>
-        ) : !capstones || capstones.length === 0 ? (
+        ) : error ? (
+          <div role="alert" className="p-8 text-center space-y-3">
+            <h3 className="text-sm font-semibold">
+              {isKybernApiError(error) && error.status === 403
+                ? "Graduation access unavailable"
+                : "Unable to load graduation requests"}
+            </h3>
+            <p className="text-sm text-text-muted">
+              {isKybernApiError(error) && error.status === 403
+                ? "Your account does not have permission to manage graduation decisions."
+                : "Please try again. A failed request does not mean the queue is empty."}
+            </p>
+            <Button variant="secondary" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : capstones.length === 0 ? (
           <div className="p-16 text-center space-y-3">
             <Award className="h-10 w-10 text-text-muted mx-auto opacity-50" />
             <p className="text-sm text-text-muted">
@@ -199,8 +231,8 @@ export default function CapstoneGraduationPage() {
                         cap.status === "approved"
                           ? "bg-status-success/15 text-status-success border border-status-success/30"
                           : cap.status === "submitted"
-                          ? "bg-status-info/15 text-status-info border border-status-info/30"
-                          : "bg-status-warning/15 text-status-warning border border-status-warning/30"
+                            ? "bg-status-info/15 text-status-info border border-status-info/30"
+                            : "bg-status-warning/15 text-status-warning border border-status-warning/30"
                       }`}
                     >
                       {cap.status.replace("_", " ")}
@@ -300,10 +332,46 @@ export default function CapstoneGraduationPage() {
         )}
       </div>
 
+      {page && page.meta.total > pageSize && (
+        <nav
+          aria-label="Graduation queue pages"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
+          <p className="text-xs text-text-muted">
+            Page {Math.floor(offset / pageSize) + 1} of{" "}
+            {Math.ceil(page.meta.total / pageSize)}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              disabled={offset === 0 || isLoading}
+              onClick={() => setOffset(Math.max(0, offset - pageSize))}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={offset + pageSize >= page.meta.total || isLoading}
+              onClick={() => setOffset(offset + pageSize)}
+            >
+              Next
+            </Button>
+          </div>
+        </nav>
+      )}
       {/* Decision Review Modal */}
       {decisionModalType && selectedCapstone && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-card border border-border-default bg-surface-raised p-6 shadow-xl space-y-6">
+        <Dialog
+          open
+          onClose={() => setDecisionModalType(null)}
+          busy={approveMutation.isPending || requestChangesMutation.isPending}
+          title={
+            decisionModalType === "approve"
+              ? "Approve graduation"
+              : "Request a capstone revision"
+          }
+        >
+          <div className="space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-border-default">
               <div className="flex items-center gap-2">
                 <Award
@@ -319,13 +387,6 @@ export default function CapstoneGraduationPage() {
                     : "Request Capstone Revision"}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setDecisionModalType(null)}
-                className="text-text-muted hover:text-text-primary text-sm font-semibold"
-              >
-                ✕
-              </button>
             </div>
 
             <div className="p-3.5 rounded-card bg-surface-base space-y-1 text-xs">
@@ -334,7 +395,8 @@ export default function CapstoneGraduationPage() {
                 {selectedCapstone.title}
               </strong>
               <div className="text-[11px] text-text-muted">
-                Revision #{selectedCapstone.revisionCount} • ID: {selectedCapstone.id}
+                Revision #{selectedCapstone.revisionCount} • ID:{" "}
+                {selectedCapstone.id}
               </div>
             </div>
 
@@ -372,12 +434,20 @@ export default function CapstoneGraduationPage() {
               className="space-y-4 text-xs"
             >
               <div>
-                <label className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5">
+                <label
+                  htmlFor="graduation-feedback"
+                  className="block font-semibold text-text-muted uppercase tracking-wider mb-1.5"
+                >
                   {decisionModalType === "approve"
                     ? "Commendation & Academic Citation *"
                     : "Detailed Required Improvements *"}
                 </label>
                 <textarea
+                  id="graduation-feedback"
+                  disabled={
+                    approveMutation.isPending ||
+                    requestChangesMutation.isPending
+                  }
                   className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 min-h-[100px]"
                   placeholder={
                     decisionModalType === "approve"
@@ -392,9 +462,11 @@ export default function CapstoneGraduationPage() {
 
               {decisionModalType === "approve" && (
                 <div className="p-3 rounded bg-status-success/10 border border-status-success/20 text-[11px] text-status-success space-y-1">
-                  <strong>Atomic Execution:</strong>
+                  <strong>Graduation approval</strong>
                   <p>
-                    Approving this capstone immediately transitions the student enrollment to Completed, issues their Graduation Record, and provisions their verified public Alumni Profile.
+                    Approving completes this enrollment, records the graduation,
+                    makes the completion certificate available, and publishes
+                    the graduate’s alumni profile.
                   </p>
                 </div>
               )}
@@ -405,27 +477,34 @@ export default function CapstoneGraduationPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => setDecisionModalType(null)}
+                  disabled={
+                    approveMutation.isPending ||
+                    requestChangesMutation.isPending
+                  }
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  variant={decisionModalType === "approve" ? "primary" : "danger"}
+                  variant={
+                    decisionModalType === "approve" ? "primary" : "danger"
+                  }
                   size="sm"
                   disabled={
-                    approveMutation.isPending || requestChangesMutation.isPending
+                    approveMutation.isPending ||
+                    requestChangesMutation.isPending
                   }
                 >
                   {approveMutation.isPending || requestChangesMutation.isPending
                     ? "Submitting Decision..."
                     : decisionModalType === "approve"
-                    ? "Approve Graduation"
-                    : "Submit Change Requests"}
+                      ? "Approve Graduation"
+                      : "Submit Change Requests"}
                 </Button>
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

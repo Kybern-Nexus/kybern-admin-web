@@ -2032,6 +2032,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/enrollments/{enrollmentID}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollmentID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the caller's approved graduation certificate
+         * @description Regular sessions only. Ownership is derived from the session. Returns 404 for unapproved or other learners' enrollments. Immutable graduation snapshots are independent of alumni publication and account profile changes. Existing approved graduations are supported without backfilling new awards.
+         */
+        get: operations["getMyGraduationCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/enrollments/{enrollmentID}/certificate/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollmentID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the caller's certificate as a PDF
+         * @description Private no-store download rendered from the same immutable snapshot as verification. No storage object or email is created. Regular session and enrollment ownership required.
+         */
+        get: operations["downloadMyGraduationCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/certificates/{certificateID}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Verify an approved certificate by its graduation ID
+         * @description Public, no-store verification. Only certificate ID, graduate name, course and award date are disclosed. No email, account ID, enrollment ID, cohort, feedback or project data. Alumni unpublication does not revoke an award. No list or search endpoint is provided.
+         */
+        get: operations["verifyGraduationCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/enrollments/{enrollmentID}/capstone": {
         parameters: {
             query?: never;
@@ -5119,6 +5185,16 @@ export interface components {
             data: components["schemas"]["Capstone"][];
             meta: components["schemas"]["PageMeta"];
         };
+        GraduationCertificate: {
+            id: components["schemas"]["UUID"];
+            graduateName: string;
+            courseName: string;
+            /** Format: date-time */
+            awardedAt: string;
+        };
+        CertificateSuccess: {
+            data: components["schemas"]["GraduationCertificate"];
+        };
         GraduationSuccess: {
             data: {
                 capstone: components["schemas"]["Capstone"];
@@ -7274,7 +7350,7 @@ export interface operations {
                 "multipart/form-data": {
                     /**
                      * Format: binary
-                     * @description Exactly one file
+                     * @description Exactly one file, between 1 byte and 50 MiB.
                      */
                     file: string;
                 };
@@ -9839,6 +9915,87 @@ export interface operations {
             403: components["responses"]["BrowserMutationDenied"];
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    getMyGraduationCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollmentID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved graduation certificate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["AcademyNotFound"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    downloadMyGraduationCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollmentID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificate PDF attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["AcademyNotFound"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    verifyGraduationCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified certificate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSuccess"];
+                };
+            };
+            404: components["responses"]["AcademyNotFound"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };
