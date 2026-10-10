@@ -543,7 +543,7 @@ export default function CohortDetailPage() {
                       <Button variant="secondary" size="sm" onClick={() => { setQaCourse(course); setQaUserId(""); qaEnrollment.reset(); }}>Add QA learner</Button>
                     )}
                     <Link
-                      href={`/reports?courseId=${course.id}`}
+                      href={`/reports/courses/${course.id}`}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors"
                       title="View course operational reports and student rosters"
                     >

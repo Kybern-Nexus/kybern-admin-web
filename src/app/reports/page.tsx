@@ -5,15 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { getAcademyOverviewReport, type CourseAdministrationReport } from "@/lib/api/academy";
+import {
+  getAcademyOverviewReport,
+  type CourseAdministrationReport,
+} from "@/lib/api/academy";
+import { QueryState } from "@/components/ui/query-state";
+import {
+  ReportPagination,
+  ReportTimestamp,
+} from "@/components/reports/report-controls";
 import { Button } from "@/components/ui/button";
 import {
-  BarChart3,
   Users,
-  GraduationCap,
   ClipboardCheck,
   Calendar,
-  AlertTriangle,
   ArrowRight,
   TrendingUp,
   RefreshCw,
@@ -21,6 +26,8 @@ import {
 
 export default function OperationalReportsPage() {
   const router = useRouter();
+  const [offset, setOffset] = React.useState(0);
+  const limit = 20;
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   React.useEffect(() => {
@@ -30,15 +37,12 @@ export default function OperationalReportsPage() {
   }, [authLoading, isAuthenticated, router]);
 
   const { data, isLoading, error, refetch, isRefetching } = useQuery({
-    queryKey: ["admin", "reports", "overview"],
-    queryFn: async () => {
-      const res = await getAcademyOverviewReport();
-      return res.data;
-    },
+    queryKey: ["admin", "reports", "overview", "page", limit, offset],
+    queryFn: () => getAcademyOverviewReport({ limit, offset }),
     enabled: isAuthenticated,
   });
 
-  if (authLoading) {
+  if (authLoading || !isAuthenticated) {
     return (
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="flex items-center gap-3 text-text-muted text-sm">
@@ -49,8 +53,8 @@ export default function OperationalReportsPage() {
     );
   }
 
-  const totals = data?.totals?.metrics;
-  const courses = data?.courses || [];
+  const totals = data?.data.totals.metrics;
+  const courses = data?.data.courses || [];
 
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
@@ -61,7 +65,8 @@ export default function OperationalReportsPage() {
             See how learning is progressing.
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Enrollment, participation, and programme activity across the Academy.
+            Enrollment, participation, and programme activity across the
+            Academy.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -69,25 +74,24 @@ export default function OperationalReportsPage() {
             variant="secondary"
             size="sm"
             onClick={() => refetch()}
-            disabled={isRefetching}
+            disabled={isRefetching || isLoading}
             className="gap-2"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`}
+            />
             <span>Refresh Snapshot</span>
           </Button>
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="p-12 text-center text-sm text-text-muted space-y-3">
-          <div className="h-6 w-6 border-2 border-action-primary border-t-transparent rounded-full animate-spin mx-auto" />
-          <p>Loading operational reports…</p>
-        </div>
-      ) : error ? (
-        <div role="alert" className="rounded-card border border-border-default bg-surface-raised p-5 text-sm">
-          <p>Unable to load operational reports. {error.message}</p>
-          <Button variant="secondary" onClick={() => refetch()} className="mt-3">Try again</Button>
-        </div>
+      <ReportTimestamp generatedAt={data?.meta.generatedAt} />
+      {isLoading || error ? (
+        <QueryState
+          loading={isLoading}
+          error={error}
+          retry={() => void refetch()}
+        />
       ) : (
         <>
           {/* Top KPI Cards */}
@@ -130,7 +134,9 @@ export default function OperationalReportsPage() {
               </div>
               <div className="text-[11px] text-text-muted flex items-center justify-between pt-2 border-t border-border-default">
                 <span>Drafts: {totals?.draftApplications || 0}</span>
-                <span>Payment pending: {totals?.paymentPendingApplications || 0}</span>
+                <span>
+                  Payment pending: {totals?.paymentPendingApplications || 0}
+                </span>
               </div>
             </div>
 
@@ -151,7 +157,9 @@ export default function OperationalReportsPage() {
                 </span>
               </div>
               <div className="text-[11px] text-text-muted flex items-center justify-between pt-2 border-t border-border-default">
-                <span>Assignments: {totals?.assignmentSubmissionsAwaitingGrade || 0}</span>
+                <span>
+                  Assignments: {totals?.assignmentSubmissionsAwaitingGrade || 0}
+                </span>
                 <span>Labs: {totals?.labSubmissionsAwaitingReview || 0}</span>
               </div>
             </div>
@@ -182,17 +190,18 @@ export default function OperationalReportsPage() {
             <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold text-text-primary">
-                  Course Operational Rollups ({courses.length})
+                  Course Operational Rollups ({data?.meta.total ?? 0})
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Breakdown by cohort, course delivery status, and student progress metrics.
+                  Totals cover all courses. The table shows one page at a time.
                 </p>
               </div>
             </div>
 
             {courses.length === 0 ? (
               <div className="p-8 text-center text-sm text-text-muted">
-                No active course operational records found.
+                No courses on this page. Create a course or return to the
+                previous page.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -234,7 +243,8 @@ export default function OperationalReportsPage() {
                               {m.activeEnrollments} active
                             </div>
                             <div className="text-[11px] text-text-muted">
-                              {m.enrollments} total ({m.pendingEnrollments} pending)
+                              {m.enrollments} total ({m.pendingEnrollments}{" "}
+                              pending)
                             </div>
                           </td>
                           <td className="py-3.5 px-6">
@@ -277,7 +287,20 @@ export default function OperationalReportsPage() {
                 </table>
               </div>
             )}
+            <ReportPagination
+              offset={offset}
+              count={courses.length}
+              total={data?.meta.total ?? 0}
+              limit={limit}
+              busy={isRefetching}
+              onChange={setOffset}
+            />
           </div>
+          <p className="text-xs text-text-muted">
+            Assessment counts are read-only workload indicators. Instructors
+            handle grading and reviews. Recorded joins show participation
+            evidence and do not establish absence.
+          </p>
         </>
       )}
     </div>
