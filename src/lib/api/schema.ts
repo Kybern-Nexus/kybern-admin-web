@@ -684,6 +684,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/assignments/{assignmentID}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload one private assignment document
+         * @description Requires an active unlocked exact-course enrollment and an open assignment accepting files. Passed work cannot upload. The Gateway verifies actual content, computes SHA-256, and stores an immutable private object. The write-only receipt may only be submitted by this learner for this assignment. Supported files are PDF, PNG, JPEG, WebP, UTF-8 text (txt/md/csv/log), DOCX and ZIP. Maximum 50 MiB per file. No public object URLs or browser storage credentials.
+         */
+        post: operations["uploadAssignmentFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/assignment-submissions/{submissionID}/files/{fileID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a private document from a submitted revision
+         * @description Only the submission owner with permitted active/completed enrollment, or an authorized manager assigned to the exact course (existing administration policy also applies), may read. File IDs are resolved inside this submission, including previous revisions. Every request is authorized; responses are private and never cached. Object keys are never returned. Browsers may preview PDFs, images and text after fetching the document; DOCX/ZIP are downloads.
+         */
+        get: operations["readAssignmentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/assignments/{assignmentID}/submissions": {
         parameters: {
             query?: never;
@@ -4531,6 +4571,9 @@ export interface components {
             filesAllowed: boolean;
             maximumFiles: number;
         };
+        AssignmentUploadSuccess: {
+            data: components["schemas"]["AssignmentFileInput"];
+        };
         AssignmentFileInput: {
             /** @description Opaque learner-owned object reference minted by the Platform media workflow. Never returned by assignment APIs. */
             objectKey: string;
@@ -7070,6 +7113,77 @@ export interface operations {
             403: components["responses"]["BrowserMutationDenied"];
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    uploadAssignmentFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                assignmentID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Exactly one file
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Private upload receipt; retain only in the current submission form. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentUploadSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["AcademyNotFound"];
+            409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    readAssignmentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submissionID: components["schemas"]["UUID"];
+                fileID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private document bytes with attachment disposition, verified content type, and no-store cache policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["AcademyNotFound"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };
