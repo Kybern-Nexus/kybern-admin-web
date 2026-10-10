@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { getCourseReport, listEnrollmentReports } from "@/lib/api/academy";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  ReportPagination,
+  ReportTimestamp,
+} from "@/components/reports/report-controls";
 import { QueryState } from "@/components/ui/query-state";
 const statuses = [
   "pending",
@@ -16,11 +21,16 @@ const statuses = [
 type Status = (typeof statuses)[number];
 export default function CourseReportPage() {
   const { courseId } = useParams<{ courseId: string }>();
+  return <CourseReport key={courseId} courseId={courseId} />;
+}
+function CourseReport({ courseId }: { courseId: string }) {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [status, setStatus] = useState<Status | "all">("all");
   const [offset, setOffset] = useState(0);
   const report = useQuery({
     queryKey: ["admin", "reports", "course", courseId],
     queryFn: () => getCourseReport(courseId),
+    enabled: isAuthenticated,
   });
   const roster = useQuery({
     queryKey: ["admin", "reports", "enrollments", courseId, status, offset],
@@ -30,7 +40,7 @@ export default function CourseReportPage() {
         limit: 20,
         offset,
       }),
-    enabled: !!report.data,
+    enabled: isAuthenticated && !!report.data && !report.isError,
   });
   const r = report.data?.data;
   const rows = roster.data?.data || [];
@@ -40,9 +50,9 @@ export default function CourseReportPage() {
       <Link className="arrowlink" href="/reports">
         ← All reports
       </Link>
-      {!r ? (
+      {!r || report.isError || !isAuthenticated ? (
         <QueryState
-          loading={report.isPending}
+          loading={authLoading || report.isPending}
           error={report.error}
           retry={() => void report.refetch()}
         />
@@ -53,6 +63,7 @@ export default function CourseReportPage() {
             <h1>{r.course.name}</h1>
             <p>Enrollment, access, and participation across this course.</p>
           </header>
+          <ReportTimestamp generatedAt={report.data?.meta.generatedAt} />
           <div className="stats">
             {[
               ["Enrollments", r.metrics.enrollments],
@@ -135,32 +146,27 @@ export default function CourseReportPage() {
                     </tbody>
                   </table>
                 </div>
-                <div className="tablefooter">
-                  <span>
-                    {offset + 1}–{offset + rows.length} of {total}
-                  </span>
-                  <div className="row">
-                    <button
-                      className="btn"
-                      disabled={offset === 0}
-                      onClick={() => setOffset(Math.max(0, offset - 20))}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={offset + rows.length >= total}
-                      onClick={() => setOffset(offset + 20)}
-                    >
-                      Next
-                    </button>
-                  </div>
-                </div>
+                <ReportTimestamp generatedAt={roster.data?.meta.generatedAt} />
+                <ReportPagination
+                  offset={offset}
+                  count={rows.length}
+                  total={total}
+                  limit={20}
+                  busy={roster.isFetching}
+                  onChange={setOffset}
+                />
               </>
             ) : (
               <div className="empty">
                 <h2>No enrollments in this view.</h2>
                 <p>Choose another status to see this course’s records.</p>
+                <ReportPagination
+                  offset={offset}
+                  count={0}
+                  total={total}
+                  limit={20}
+                  onChange={setOffset}
+                />
               </div>
             )}
           </section>

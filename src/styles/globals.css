@@ -90,3 +90,187 @@ main.auth-frame { min-height:calc(100dvh - 88px); display:grid; grid-template-co
 .auth-return { display:block; margin-top:20px; color:var(--gold-text); font-size:12px; text-align:center; }
 .auth-hint { padding:16px; background:var(--soft); border-radius:8px; margin-top:24px; font-size:12px; color:var(--muted); }
 @media(max-width:800px) { .auth-story { display:none; } main.auth-frame { display:block; padding:32px 20px; min-height:0; } .auth-panel { margin:auto; } .auth-header { height:72px; padding:0 20px; } .auth-card { padding:28px 24px; } }
+
+/* Personal operational inbox */
+.notification-heading,
+.notification-toolbar,
+.notification-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.notification-inbox {
+  padding: 0;
+  overflow: hidden;
+}
+.notification-toolbar {
+  padding: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.notification-filters,
+.notification-actions,
+.notification-pagination > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.notification-category {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.notification-category select {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.notification-feedback {
+  font-size: 12px;
+  color: var(--green);
+  padding: 0 24px;
+}
+.notification-feedback:not(:empty) {
+  padding: 16px 24px;
+}
+.notification-item {
+  display: flex;
+  gap: 24px;
+  padding: 32px;
+  border-bottom: 1px solid var(--line);
+  transition: background 150ms;
+}
+.notification-item.is-unread {
+  background: color-mix(in srgb, var(--gold-bg) 45%, var(--paper));
+}
+.notification-copy {
+  flex: 1;
+  min-width: 0;
+}
+.notification-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+.notification-copy h2 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  margin: 12px 0 8px;
+}
+.notification-copy p {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 650px;
+  margin: 0 0 16px;
+  line-height: 1.7;
+}
+.notification-unread {
+  border-radius: 20px;
+  background: var(--gold-bg);
+  color: var(--gold-text);
+  padding: 2px 8px;
+}
+.notification-actions .muted {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+}
+.notification-pagination {
+  padding: 16px 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.notification-bell {
+  position: relative;
+}
+.notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  min-width: 17px;
+  padding: 2px 4px;
+  font-size: 9px;
+  border-radius: 20px;
+  background: var(--button);
+  color: var(--onbutton);
+  border: 2px solid var(--canvas);
+}
+.notification-skeleton {
+  display: flex;
+  gap: 24px;
+  padding: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.notification-skeleton span {
+  height: 40px;
+  width: 40px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.notification-skeleton div {
+  flex: 1;
+}
+.notification-skeleton b,
+.notification-skeleton p {
+  display: block;
+  height: 16px;
+  background: var(--soft);
+  border-radius: 4px;
+  width: 45%;
+  margin: 8px 0 16px;
+}
+.notification-skeleton p {
+  width: 75%;
+}
+.notification-loading {
+  animation: notification-pulse 1.6s ease-in-out infinite;
+}
+@keyframes notification-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.notification-inbox button:focus-visible,
+.notification-inbox a:focus-visible,
+.notification-inbox select:focus-visible,
+.notification-bell:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-loading {
+    animation: none;
+  }
+  .notification-item {
+    transition: none;
+  }
+}
+@media (max-width: 640px) {
+  .notification-item {
+    padding: 24px 16px;
+    gap: 16px;
+  }
+  .notification-toolbar {
+    padding: 16px;
+  }
+  .notification-category {
+    margin-left: 0;
+  }
+  .notification-pagination {
+    padding: 16px;
+  }
+  .notification-heading .btn {
+    width: 100%;
+  }
+}

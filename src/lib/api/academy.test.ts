@@ -1,3 +1,4 @@
+import { reportingFixture } from "@/test/reporting-fixtures";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   listCohorts,
@@ -91,18 +92,13 @@ describe("Academy Admin API Client Functions", () => {
   });
 
   it("getAcademyOverviewReport calls GET /v1/admin/academy/reports/overview", async () => {
-    const mockData = {
-      data: {
-        report: {
-          totalEnrollments: 42,
-          activeEnrollments: 38,
-          graduatedCount: 4,
-        },
-      },
-    };
+    const mockData = reportingFixture(20);
 
     global.fetch = vi.fn().mockImplementation(async (url, init) => {
       expect(url).toContain("/v1/admin/academy/reports/overview");
+      expect(new URL(url).searchParams.get("cohortId")).toBe("cohort-123");
+      expect(new URL(url).searchParams.get("offset")).toBe("20");
+      expect(new URL(url).searchParams.get("limit")).toBe("20");
       expect(init.method).toBe("GET");
       return {
         ok: true,
@@ -112,7 +108,11 @@ describe("Academy Admin API Client Functions", () => {
       };
     });
 
-    const res = await getAcademyOverviewReport();
+    const res = await getAcademyOverviewReport({
+      cohortId: "cohort-123",
+      limit: 20,
+      offset: 20,
+    });
     expect(res).toEqual(mockData);
   });
 
@@ -129,7 +129,9 @@ describe("Academy Admin API Client Functions", () => {
     };
 
     global.fetch = vi.fn().mockImplementation(async (url, init) => {
-      expect(url).toContain("/v1/admin/academy/enrollments/enr-1/disciplinary-actions");
+      expect(url).toContain(
+        "/v1/admin/academy/enrollments/enr-1/disciplinary-actions",
+      );
       expect(init.method).toBe("POST");
       return {
         ok: true,

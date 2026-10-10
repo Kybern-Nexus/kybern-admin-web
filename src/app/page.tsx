@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { QueryState } from "@/components/ui/query-state";
 import { useAuth } from "@/hooks/use-auth";
 import { listCohorts, getAcademyOverviewReport } from "@/lib/api/academy";
 import { listWorkforceMembers } from "@/lib/api/workforce";
@@ -37,7 +38,12 @@ export default function AdminOverviewPage() {
     enabled: isAuthenticated,
   });
 
-  const { data: reportData } = useQuery({
+  const {
+    data: reportData,
+    error: reportError,
+    isLoading: reportLoading,
+    refetch: refreshReport,
+  } = useQuery({
     queryKey: ["admin", "reports", "overview"],
     queryFn: async () => {
       const res = await getAcademyOverviewReport();
@@ -57,13 +63,15 @@ export default function AdminOverviewPage() {
 
   const staff = (workforceData || []) as { status: string }[];
   const cohorts = cohortsData || [];
-  const metrics = reportData?.totals?.metrics;
+  const metrics = reportError ? undefined : reportData?.totals?.metrics;
 
-  const activeStaffCount = staff.filter((s: { status: string }) => s.status === "active").length;
-  const activeEnrollments = metrics?.activeEnrollments ?? 0;
-  const pendingCurricula = metrics?.curriculaInReview ?? 0;
-  const pendingCapstones = metrics?.capstonesAwaitingReview ?? 0;
-  const paymentLockedEnrollments = metrics?.paymentLockedEnrollments ?? 0;
+  const activeStaffCount = staff.filter(
+    (s: { status: string }) => s.status === "active",
+  ).length;
+  const activeEnrollments = metrics?.activeEnrollments;
+  const pendingCurricula = metrics?.curriculaInReview;
+  const pendingCapstones = metrics?.capstonesAwaitingReview;
+  const paymentLockedEnrollments = metrics?.paymentLockedEnrollments;
 
   // Format today's date
   const todayDate = new Intl.DateTimeFormat("en-GB", {
@@ -83,7 +91,9 @@ export default function AdminOverviewPage() {
         <div>
           <span className="eyebrow">ADMIN OVERVIEW</span>
           <h1>Good morning, {capitalizedName}.</h1>
-          <p>A clear view of your people, programmes, and what needs attention.</p>
+          <p>
+            A clear view of your people, programmes, and what needs attention.
+          </p>
         </div>
         <div className="row wrap">
           <span className="small muted hidecompact">{todayDate}</span>
@@ -101,7 +111,7 @@ export default function AdminOverviewPage() {
             <span className="eyebrow">ACTIVE ENROLLMENTS</span>
             <BookOpen className="w-4 h-4 text-muted" />
           </div>
-          <div className="value">{activeEnrollments}</div>
+          <div className="value">{activeEnrollments ?? "—"}</div>
           <div className="description">Across Academy courses</div>
         </div>
 
@@ -119,7 +129,7 @@ export default function AdminOverviewPage() {
             <span className="eyebrow">CURRICULA IN REVIEW</span>
             <FileText className="w-4 h-4 text-muted" />
           </div>
-          <div className="value">{pendingCurricula}</div>
+          <div className="value">{pendingCurricula ?? "—"}</div>
           <div className="description">Awaiting administrator review</div>
         </div>
 
@@ -128,10 +138,18 @@ export default function AdminOverviewPage() {
             <span className="eyebrow">CAPSTONES TO REVIEW</span>
             <Award className="w-4 h-4 text-muted" />
           </div>
-          <div className="value">{pendingCapstones}</div>
+          <div className="value">{pendingCapstones ?? "—"}</div>
           <div className="description">Student projects ready for review</div>
         </div>
       </div>
+
+      {isAuthenticated && (reportLoading || reportError) && (
+        <QueryState
+          loading={reportLoading}
+          error={reportError}
+          retry={() => void refreshReport()}
+        />
+      )}
 
       {/* 2-Column Section */}
       <div className="columns">
@@ -140,12 +158,16 @@ export default function AdminOverviewPage() {
           <div className="cardhead between">
             <div>
               <h2>Needs your attention</h2>
-              <p className="muted small mt-1">A focused starting point for today.</p>
+              <p className="muted small mt-1">
+                A focused starting point for today.
+              </p>
             </div>
             <span className="pill gold">
-              {(pendingCurricula > 0 ? 1 : 0) +
-                (pendingCapstones > 0 ? 1 : 0) +
-                (paymentLockedEnrollments > 0 ? 1 : 0)}{" "}
+              {metrics
+                ? ((pendingCurricula ?? 0) > 0 ? 1 : 0) +
+                  ((pendingCapstones ?? 0) > 0 ? 1 : 0) +
+                  ((paymentLockedEnrollments ?? 0) > 0 ? 1 : 0)
+                : "—"}{" "}
               active issues
             </span>
           </div>
@@ -159,7 +181,10 @@ export default function AdminOverviewPage() {
             </span>
             <div className="grow min-w-0">
               <h3>Curriculum reviews</h3>
-              <p>{pendingCurricula} curriculum versions are awaiting a decision.</p>
+              <p>
+                {pendingCurricula ?? "—"} curriculum versions are awaiting a
+                decision.
+              </p>
             </div>
             <span className="arrowlink shrink-0">
               Review context <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -175,7 +200,10 @@ export default function AdminOverviewPage() {
             </span>
             <div className="grow min-w-0">
               <h3>Capstone reviews</h3>
-              <p>{pendingCapstones} student projects are ready for assessment.</p>
+              <p>
+                {pendingCapstones ?? "—"} student projects are ready for
+                assessment.
+              </p>
             </div>
             <span className="arrowlink shrink-0">
               Review context <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -191,7 +219,10 @@ export default function AdminOverviewPage() {
             </span>
             <div className="grow min-w-0">
               <h3>Payment restrictions</h3>
-              <p>{paymentLockedEnrollments} enrollments currently have payment restrictions.</p>
+              <p>
+                {paymentLockedEnrollments ?? "—"} enrollments currently have
+                payment restrictions.
+              </p>
             </div>
             <span className="arrowlink shrink-0">
               View report <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -215,7 +246,8 @@ export default function AdminOverviewPage() {
             learning experience.
           </h2>
           <p className="mt-2 mb-5">
-            Set up a cohort, choose its courses, and prepare for your next group of builders.
+            Set up a cohort, choose its courses, and prepare for your next group
+            of builders.
           </p>
           <Link href="/academy" className="btn primary">
             <Plus className="w-3.5 h-3.5" />
@@ -233,7 +265,9 @@ export default function AdminOverviewPage() {
         <div className="cardhead between">
           <div>
             <h2>Academy at a glance</h2>
-            <p className="muted small mt-1">Cohorts represented in the operational rollups.</p>
+            <p className="muted small mt-1">
+              Cohorts represented in the operational rollups.
+            </p>
           </div>
           <Link href="/academy" className="arrowlink">
             Open Academy <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -255,7 +289,8 @@ export default function AdminOverviewPage() {
               {cohorts.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-muted">
-                    No active cohorts found. Create a cohort to start enrolling students.
+                    No active cohorts found. Create a cohort to start enrolling
+                    students.
                   </td>
                 </tr>
               ) : (
@@ -271,8 +306,8 @@ export default function AdminOverviewPage() {
                           c.status === "active"
                             ? "green"
                             : c.status === "draft"
-                            ? "gold"
-                            : "blue"
+                              ? "gold"
+                              : "blue"
                         }`}
                       >
                         {c.status}
@@ -287,7 +322,10 @@ export default function AdminOverviewPage() {
                       })}
                     </td>
                     <td>
-                      <Link href={`/academy/cohorts/${c.id}`} className="btn quiet">
+                      <Link
+                        href={`/academy/cohorts/${c.id}`}
+                        className="btn quiet"
+                      >
                         <span>View</span>
                         <ArrowRight className="w-3 h-3" />
                       </Link>
@@ -314,25 +352,36 @@ export default function AdminOverviewPage() {
               {
                 status: "active",
                 pill: "green",
-                count: staff.filter((x: { status: string }) => x.status === "active").length,
+                count: staff.filter(
+                  (x: { status: string }) => x.status === "active",
+                ).length,
               },
               {
                 status: "pending",
                 pill: "gold",
-                count: staff.filter((x: { status: string }) => x.status === "pending").length,
+                count: staff.filter(
+                  (x: { status: string }) => x.status === "pending",
+                ).length,
               },
               {
                 status: "suspended",
                 pill: "red",
-                count: staff.filter((x: { status: string }) => x.status === "suspended").length,
+                count: staff.filter(
+                  (x: { status: string }) => x.status === "suspended",
+                ).length,
               },
               {
                 status: "ended",
                 pill: "",
-                count: staff.filter((x: { status: string }) => x.status === "ended").length,
+                count: staff.filter(
+                  (x: { status: string }) => x.status === "ended",
+                ).length,
               },
             ].map((s) => (
-              <div key={s.status} className="between py-2 border-b border-border-default/50 last:border-0">
+              <div
+                key={s.status}
+                className="between py-2 border-b border-border-default/50 last:border-0"
+              >
                 <span className={`pill ${s.pill} capitalize`}>{s.status}</span>
                 <span className="mono font-semibold">{s.count} members</span>
               </div>
@@ -342,7 +391,9 @@ export default function AdminOverviewPage() {
 
         <section className="card pad">
           <h2>Quick routes</h2>
-          <p className="small muted mt-1">Move directly to the work you need.</p>
+          <p className="small muted mt-1">
+            Move directly to the work you need.
+          </p>
           <div className="mt-4">
             <Link href="/invitations" className="screenlink">
               <span>Invite an instructor or administrator</span>

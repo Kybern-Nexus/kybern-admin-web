@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { getEnrollmentReport } from "@/lib/api/academy";
+import { useAuth } from "@/hooks/use-auth";
+import { ReportTimestamp } from "@/components/reports/report-controls";
 import { QueryState } from "@/components/ui/query-state";
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
@@ -14,15 +16,17 @@ function Metric({ label, value }: { label: string; value: string | number }) {
 }
 export default function EnrollmentReportPage() {
   const { enrollmentId } = useParams<{ enrollmentId: string }>();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const query = useQuery({
     queryKey: ["admin", "reports", "enrollment", enrollmentId],
     queryFn: () => getEnrollmentReport(enrollmentId),
+    enabled: isAuthenticated,
   });
   const r = query.data?.data;
-  if (!r)
+  if (!r || query.isError || !isAuthenticated)
     return (
       <QueryState
-        loading={query.isPending}
+        loading={authLoading || query.isPending}
         error={query.error}
         retry={() => void query.refetch()}
       />
@@ -46,6 +50,7 @@ export default function EnrollmentReportPage() {
         <h1>{r.displayName}</h1>
         <p>Operational participation and access summary.</p>
       </header>
+      <ReportTimestamp generatedAt={query.data?.meta.generatedAt} />
       <div className="account-grid">
         <section className="card pad">
           <h2>Enrollment & access</h2>

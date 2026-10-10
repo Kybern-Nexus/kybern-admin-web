@@ -30,9 +30,11 @@ export default function InstructorsPage() {
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<Instructor | null>(null);
   const [notice, setNotice] = useState("");
+  const { isAuthenticated } = useAuth();
   const query = useQuery({
     queryKey: ["admin", "instructors", search, offset],
     queryFn: () => listInstructors(search, offset),
+    enabled: isAuthenticated,
     retry: false,
   });
   return (
@@ -677,8 +679,9 @@ function InstructorManager({
             {action === "revoke-access" && (
               <p className="notice mb-5">
                 This removes instructor access from Kybern Academy. It does not
-                delete the person’s account or their historical work. A new
-                invitation is required to restore the instructor role.
+                delete the person’s account or their historical work. Restoring
+                access requires a separate administrator review; this removal
+                does not create a new invitation.
               </p>
             )}
             <label className="formfield">
@@ -712,6 +715,7 @@ function InstructorManager({
                 className={`btn ${action === "revoke-access" || action === "remove-assignment" ? "danger" : "primary"}`}
                 disabled={
                   mutation.isPending ||
+                  !reason.trim() ||
                   (action === "replace-lead" && !replacement) ||
                   (action === "assign-assistant" && !course)
                 }

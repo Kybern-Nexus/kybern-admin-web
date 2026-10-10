@@ -17,10 +17,12 @@ export function AuthFrame({
   title,
   description,
   children,
+  staff = false,
 }: {
   title: string;
   description: string;
   children: ReactNode;
+  staff?: boolean;
 }) {
   const { resolvedTheme, setTheme } = useTheme();
   return (
@@ -30,7 +32,7 @@ export function AuthFrame({
           <span className="brandmark">k</span>
           <span>
             <b>kybern</b>
-            <small>ADMIN WORKSPACE</small>
+            <small>{staff ? "STAFF ONBOARDING" : "ADMIN WORKSPACE"}</small>
           </span>
         </Link>
         <button
@@ -50,7 +52,9 @@ export function AuthFrame({
             to run things well.
           </h1>
           <p>
-            Manage the people, programmes, and work that move Kybern forward.
+            {staff
+              ? "Join the people who move Kybern forward. Set up your account, then your administrator will arrange the application access you need."
+              : "Manage the people, programmes, and work that move Kybern forward."}
           </p>
           <div className="auth-flourish">
             <span className="eyebrow">ONE CONNECTED WORKSPACE</span>
@@ -73,7 +77,9 @@ export function AuthFrame({
             <p className="intro">{description}</p>
             {children}
           </div>
-          <p className="auth-bottom">Kybern Nexus · Admin Portal</p>
+          <p className="auth-bottom">
+            Kybern Nexus · {staff ? "Staff onboarding" : "Admin Portal"}
+          </p>
         </section>
       </main>
     </div>

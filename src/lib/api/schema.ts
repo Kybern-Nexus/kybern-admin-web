@@ -684,6 +684,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/assignments/{assignmentID}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload one private assignment document
+         * @description Requires an active unlocked exact-course enrollment and an open assignment accepting files. Passed work cannot upload. The Gateway verifies actual content, computes SHA-256, and stores an immutable private object. The write-only receipt may only be submitted by this learner for this assignment. Supported files are PDF, PNG, JPEG, WebP, UTF-8 text (txt/md/csv/log), DOCX and ZIP. Maximum 50 MiB per file. No public object URLs or browser storage credentials.
+         */
+        post: operations["uploadAssignmentFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/assignment-submissions/{submissionID}/files/{fileID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a private document from a submitted revision
+         * @description Only the submission owner with permitted active/completed enrollment, or an authorized manager assigned to the exact course (existing administration policy also applies), may read. File IDs are resolved inside this submission, including previous revisions. Every request is authorized; responses are private and never cached. Object keys are never returned. Browsers may preview PDFs, images and text after fetching the document; DOCX/ZIP are downloads.
+         */
+        get: operations["readAssignmentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/assignments/{assignmentID}/submissions": {
         parameters: {
             query?: never;
@@ -1782,6 +1822,86 @@ export interface paths {
         put?: never;
         /** Add the single immutable manager endorsement to a reply */
         post: operations["endorseDiscussionReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List current permission-scoped personal operational notifications
+         * @description Requires admin.notification.read. Each notice also requires its current domain permission. History expires after 180 days; clients render fixed kinds and destinations.
+         */
+        get: operations["listAdminNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count current permission-scoped unread notifications
+         * @description Requires admin.notification.read. Each notice also requires its current domain permission. History expires after 180 days; clients render fixed kinds and destinations.
+         */
+        get: operations["getAdminNotificationUnreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/{notificationID}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Idempotently mark one personal operational notification read
+         * @description Requires admin.notification.read. Each notice also requires its current domain permission. History expires after 180 days; clients render fixed kinds and destinations.
+         */
+        post: operations["markAdminNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all currently accessible personal notifications read
+         * @description Requires admin.notification.read. Each notice also requires its current domain permission. History expires after 180 days; clients render fixed kinds and destinations.
+         */
+        post: operations["markAllAdminNotificationsRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4531,6 +4651,9 @@ export interface components {
             filesAllowed: boolean;
             maximumFiles: number;
         };
+        AssignmentUploadSuccess: {
+            data: components["schemas"]["AssignmentFileInput"];
+        };
         AssignmentFileInput: {
             /** @description Opaque learner-owned object reference minted by the Platform media workflow. Never returned by assignment APIs. */
             objectKey: string;
@@ -4827,6 +4950,25 @@ export interface components {
             courseUpdates: components["schemas"]["NotificationChannelPreference"];
             coursework: components["schemas"]["NotificationChannelPreference"];
             discussions: components["schemas"]["NotificationChannelPreference"];
+        };
+        AdminNotification: {
+            id: components["schemas"]["UUID"];
+            /** @enum {string} */
+            category: "academy" | "people" | "consulting";
+            /** @enum {string} */
+            kind: "curriculum_submitted" | "session_rescheduled" | "session_cancelled" | "instructor_invitation_accepted" | "staff_status_changed" | "consulting_enquiry";
+            subjectId: components["schemas"]["UUID"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        AdminNotificationSuccess: {
+            data: components["schemas"]["AdminNotification"];
+        };
+        AdminNotificationListSuccess: {
+            data: components["schemas"]["AdminNotification"][];
+            meta: components["schemas"]["PageMeta"];
         };
         NotificationSuccess: {
             data: components["schemas"]["AcademyNotification"];
@@ -7074,6 +7216,77 @@ export interface operations {
             503: components["responses"]["AcademyUnavailable"];
         };
     };
+    uploadAssignmentFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                assignmentID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Exactly one file
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Private upload receipt; retain only in the current submission form. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentUploadSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["AcademyNotFound"];
+            409: components["responses"]["AcademyConflict"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    readAssignmentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submissionID: components["schemas"]["UUID"];
+                fileID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private document bytes with attachment disposition, verified content type, and no-store cache policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["AcademyNotFound"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
     listAssignmentSubmissions: {
         parameters: {
             query?: {
@@ -9117,6 +9330,219 @@ export interface operations {
             409: components["responses"]["AcademyConflict"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listAdminNotifications: {
+        parameters: {
+            query?: {
+                unreadOnly?: boolean;
+                category?: "academy" | "people" | "consulting";
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminNotificationListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            /** @description Current permission or browser mutation authorization denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Notification not available to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["RateLimitExceeded"];
+            /** @description Notification service unavailable. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAdminNotificationUnreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationUnreadCountSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            /** @description Current permission or browser mutation authorization denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Notification not available to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["RateLimitExceeded"];
+            /** @description Notification service unavailable. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    markAdminNotificationRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                notificationID: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminNotificationSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            /** @description Current permission or browser mutation authorization denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Notification not available to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["RateLimitExceeded"];
+            /** @description Notification service unavailable. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    markAllAdminNotificationsRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationReadAllSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            /** @description Current permission or browser mutation authorization denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Notification not available to the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["RateLimitExceeded"];
+            /** @description Notification service unavailable. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listAcademyNotifications: {
