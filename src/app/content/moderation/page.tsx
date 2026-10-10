@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import Link from "next/link";
@@ -46,7 +47,12 @@ export default function CommentModerationPage() {
   };
 
   // Query
-  const { data: commentsData, isLoading } = useQuery({
+  const {
+    data: commentsData,
+    isLoading,
+    error: fetchError,
+    refetch,
+  } = useQuery({
     queryKey: ["content", "comments", filter],
     queryFn: async () => {
       const statusParam =
@@ -155,6 +161,15 @@ export default function CommentModerationPage() {
     (c) => c.status === "approved" && !c.hiddenAt,
   ).length;
   const hiddenCount = comments.filter((c) => Boolean(c.hiddenAt)).length;
+
+  if (fetchError)
+    return (
+      <QueryState
+        loading={false}
+        error={fetchError}
+        retry={() => void refetch()}
+      />
+    );
 
   return (
     <div className="stack">

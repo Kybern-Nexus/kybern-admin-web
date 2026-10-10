@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import Link from "next/link";
@@ -56,7 +57,12 @@ export default function BlogPublishingPage() {
   };
 
   // Queries
-  const { data: statsData, isLoading } = useQuery({
+  const {
+    data: statsData,
+    isLoading,
+    error: fetchError,
+    refetch,
+  } = useQuery({
     queryKey: ["content", "blog", "stats"],
     queryFn: async () => {
       const res = await getBlogStats({ limit: 100 });
@@ -189,7 +195,9 @@ export default function BlogPublishingPage() {
       return;
     }
     if (!cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
-      setEditorError("Slug must contain lowercase alphanumeric characters and hyphens.");
+      setEditorError(
+        "Slug must contain lowercase alphanumeric characters and hyphens.",
+      );
       return;
     }
 
@@ -225,8 +233,17 @@ export default function BlogPublishingPage() {
   const totalLikes = postStats.reduce((sum, s) => sum + (s.likes || 0), 0);
   const totalPendingComments = postStats.reduce(
     (sum, s) => sum + (s.pendingComments || 0),
-    0
+    0,
   );
+
+  if (fetchError)
+    return (
+      <QueryState
+        loading={false}
+        error={fetchError}
+        retry={() => void refetch()}
+      />
+    );
 
   return (
     <div className="stack">
@@ -241,17 +258,26 @@ export default function BlogPublishingPage() {
         <div>
           <span className="eyebrow">CONTENT MANAGEMENT &middot; EDITORIAL</span>
           <h1>Manage public articles and readership.</h1>
-          <p>Register MDX article manifests, track verified reader reactions, and oversee discussions.</p>
+          <p>
+            Register MDX article manifests, track verified reader reactions, and
+            oversee discussions.
+          </p>
         </div>
         <div className="row wrap">
           <Link href="/content/moderation" className="btn">
             <Shield className="w-3.5 h-3.5" />
             <span>Comment moderation</span>
             {totalPendingComments > 0 && (
-              <span className="pill gold small ml-1">{totalPendingComments}</span>
+              <span className="pill gold small ml-1">
+                {totalPendingComments}
+              </span>
             )}
           </Link>
-          <button type="button" onClick={() => openEditor()} className="btn primary">
+          <button
+            type="button"
+            onClick={() => openEditor()}
+            className="btn primary"
+          >
             <Plus className="w-3.5 h-3.5" />
             <span>Register article</span>
           </button>
@@ -293,7 +319,9 @@ export default function BlogPublishingPage() {
         <div className="cardhead between">
           <div>
             <h2>Editorial articles</h2>
-            <p className="muted small mt-1">Articles registered in the platform outbox system.</p>
+            <p className="muted small mt-1">
+              Articles registered in the platform outbox system.
+            </p>
           </div>
         </div>
 
@@ -323,17 +351,23 @@ export default function BlogPublishingPage() {
               ) : postStats.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-muted">
-                    No articles registered yet. Click &ldquo;Register article&rdquo; to register your first MDX manifest.
+                    No articles registered yet. Click &ldquo;Register
+                    article&rdquo; to register your first MDX manifest.
                   </td>
                 </tr>
               ) : (
                 postStats.map((stat) => {
                   const p = stat.post;
                   return (
-                    <tr key={p.id} className="hover:bg-surface-subtle/50 transition-colors">
+                    <tr
+                      key={p.id}
+                      className="hover:bg-surface-subtle/50 transition-colors"
+                    >
                       <td>
                         <strong>{p.title}</strong>
-                        <small className="mono block text-muted">/{p.slug}</small>
+                        <small className="mono block text-muted">
+                          /{p.slug}
+                        </small>
                       </td>
                       <td>
                         <span
@@ -341,8 +375,8 @@ export default function BlogPublishingPage() {
                             p.status === "published"
                               ? "green"
                               : p.status === "draft"
-                              ? "gold"
-                              : "blue"
+                                ? "gold"
+                                : "blue"
                           }`}
                         >
                           {p.status}
@@ -374,7 +408,10 @@ export default function BlogPublishingPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                setVisibilityModal({ post: p, nextStatus: "unpublished" })
+                                setVisibilityModal({
+                                  post: p,
+                                  nextStatus: "unpublished",
+                                })
                               }
                               className="btn quiet small text-red"
                             >
@@ -384,7 +421,10 @@ export default function BlogPublishingPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                setVisibilityModal({ post: p, nextStatus: "published" })
+                                setVisibilityModal({
+                                  post: p,
+                                  nextStatus: "published",
+                                })
                               }
                               className="btn quiet small text-green"
                             >
@@ -407,7 +447,9 @@ export default function BlogPublishingPage() {
         <div className="modal-backdrop">
           <div className="card modal-card p-6 max-w-lg w-full space-y-4">
             <div className="between">
-              <h2>{editingPost ? "Edit article manifest" : "Register new article"}</h2>
+              <h2>
+                {editingPost ? "Edit article manifest" : "Register new article"}
+              </h2>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
@@ -466,14 +508,16 @@ export default function BlogPublishingPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
+                  disabled={
+                    createMutation.isPending || updateMutation.isPending
+                  }
                   className="btn primary"
                 >
                   {createMutation.isPending || updateMutation.isPending
                     ? "Saving..."
                     : editingPost
-                    ? "Save changes"
-                    : "Register draft manifest"}
+                      ? "Save changes"
+                      : "Register draft manifest"}
                 </button>
               </div>
             </form>
@@ -516,17 +560,21 @@ export default function BlogPublishingPage() {
               </button>
               <button
                 type="button"
-                disabled={publishMutation.isPending || unpublishMutation.isPending}
+                disabled={
+                  publishMutation.isPending || unpublishMutation.isPending
+                }
                 className={`btn ${
-                  visibilityModal.nextStatus === "published" ? "primary" : "destructive"
+                  visibilityModal.nextStatus === "published"
+                    ? "primary"
+                    : "destructive"
                 }`}
                 onClick={handleConfirmVisibility}
               >
                 {publishMutation.isPending || unpublishMutation.isPending
                   ? "Updating..."
                   : visibilityModal.nextStatus === "published"
-                  ? "Confirm publish"
-                  : "Confirm unpublish"}
+                    ? "Confirm publish"
+                    : "Confirm unpublish"}
               </button>
             </div>
           </div>

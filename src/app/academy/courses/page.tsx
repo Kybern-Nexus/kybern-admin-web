@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import Link from "next/link";
@@ -84,7 +85,12 @@ export default function CoursesManagementPage() {
   const [courseDescription, setCourseDescription] = React.useState("");
 
   // Queries
-  const { data: reportData, isLoading: reportLoading } = useQuery({
+  const {
+    data: reportData,
+    isLoading: reportLoading,
+    error: reportError,
+    refetch: retryReport,
+  } = useQuery({
     queryKey: ["admin", "reports", "overview"],
     queryFn: async () => {
       const res = await getAcademyOverviewReport();
@@ -413,6 +419,15 @@ export default function CoursesManagementPage() {
   }
 
   // Courses List View
+  if (reportError)
+    return (
+      <QueryState
+        loading={false}
+        error={reportError}
+        retry={() => void retryReport()}
+      />
+    );
+
   return (
     <div className="stack">
       {/* Page Header */}

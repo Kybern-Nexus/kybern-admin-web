@@ -5482,6 +5482,8 @@ export interface components {
             user: components["schemas"]["User"];
             /** Format: uuid */
             sessionId: string;
+            /** @description Server-owned temporary-password restriction. Replace the password before accessing protected product routes. */
+            mustChangePassword: boolean;
         };
         Invitation: {
             /** Format: uuid */

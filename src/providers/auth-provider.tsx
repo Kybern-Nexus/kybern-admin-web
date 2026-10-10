@@ -25,6 +25,7 @@ export interface AuthContextValue {
   isLoading: boolean;
   sessionError: Error | null;
   isAuthenticated: boolean;
+  mustChangePassword: boolean;
   login: (credentials: LoginRequest) => Promise<LoginData>;
   logout: () => Promise<void>;
   refetchUser: () => Promise<void>;
@@ -37,7 +38,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const invalidateSession = () => {
       void queryClient.cancelQueries();
-      queryClient.clear();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       queryClient.setQueryData(["auth", "me"], null);
     };
     window.addEventListener("kybern:session-invalid", invalidateSession);
@@ -66,10 +70,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     mutationFn: async (credentials: LoginRequest) => {
       await queryClient.cancelQueries();
       const loginData = await apiLogin(credentials);
-      queryClient.clear();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       queryClient.setQueryData(["auth", "me"], {
         user: loginData.user,
         sessionId: "active",
+        mustChangePassword: loginData.mustChangePassword,
       });
       queryClient.invalidateQueries();
       return loginData;
@@ -83,7 +91,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         if (!isAuthError(error)) throw error;
       }
-      queryClient.clear();
+      queryClient.removeQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",
+      });
       queryClient.setQueryData(["auth", "me"], null);
     },
   });
@@ -110,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       sessionError: error,
       isAuthenticated: Boolean(data?.user),
+      mustChangePassword: data?.mustChangePassword ?? false,
       login: handleLogin,
       logout: handleLogout,
       refetchUser: handleRefetch,

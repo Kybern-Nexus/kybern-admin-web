@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import Link from "next/link";
@@ -60,6 +61,7 @@ export default function CurriculaReviewsPage() {
     data: overviewData,
     isLoading: overviewLoading,
     error: overviewError,
+    refetch: refetchOverview,
   } = useQuery({
     queryKey: ["academy-overview"],
     queryFn: () => getAcademyOverviewReport(),
@@ -82,6 +84,7 @@ export default function CurriculaReviewsPage() {
     data: curriculaData,
     isLoading: curriculaLoading,
     error: curriculaError,
+    refetch: refetchCurricula,
   } = useQuery({
     queryKey: ["curricula", selectedCourseId],
     queryFn: () => listCourseCurricula(selectedCourseId),
@@ -98,6 +101,7 @@ export default function CurriculaReviewsPage() {
     data: contentData,
     isLoading: contentLoading,
     error: contentFetchError,
+    refetch: refetchContent,
   } = useQuery({
     queryKey: ["curriculum-content", selectedCurriculum?.id],
     queryFn: () => getCurriculumContent(selectedCurriculum!.id),
@@ -207,6 +211,15 @@ export default function CurriculaReviewsPage() {
     0,
   );
 
+  if (overviewError)
+    return (
+      <QueryState
+        loading={false}
+        error={overviewError}
+        retry={() => void refetchOverview()}
+      />
+    );
+
   return (
     <div className="stack">
       {/* Toast Notification */}
@@ -313,10 +326,11 @@ export default function CurriculaReviewsPage() {
               <span>Fetching curriculum versions...</span>
             </div>
           ) : curriculaError ? (
-            <div className="p-8 text-center text-red-600 space-y-2">
-              <AlertCircle className="w-6 h-6 mx-auto text-red-500" />
-              <p>Failed to load curricula for this course.</p>
-            </div>
+            <QueryState
+              loading={false}
+              error={curriculaError}
+              retry={() => void refetchCurricula()}
+            />
           ) : curriculaList.length === 0 ? (
             <div className="p-12 text-center text-muted space-y-3">
               <Layers className="w-8 h-8 mx-auto text-muted/50" />
@@ -507,9 +521,11 @@ export default function CurriculaReviewsPage() {
                   <span>Loading curriculum syllabus and materials...</span>
                 </div>
               ) : contentFetchError ? (
-                <div className="p-4 rounded-lg bg-surface-subtle text-muted text-xs">
-                  Could not load syllabus content for this version.
-                </div>
+                <QueryState
+                  loading={false}
+                  error={contentFetchError}
+                  retry={() => void refetchContent()}
+                />
               ) : !curriculumContent?.weeks ||
                 curriculumContent.weeks.length === 0 ? (
                 <div className="p-6 text-center text-muted border border-dashed border-border-default rounded-lg">

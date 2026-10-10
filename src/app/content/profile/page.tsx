@@ -1,4 +1,5 @@
 "use client";
+import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -103,7 +104,12 @@ export default function PublicProfilePage() {
   };
 
   // Queries
-  const { data: profileData, isLoading } = useQuery({
+  const {
+    data: profileData,
+    isLoading,
+    error: fetchError,
+    refetch,
+  } = useQuery({
     queryKey: ["content", "profile"],
     queryFn: async () => {
       try {
@@ -259,6 +265,15 @@ export default function PublicProfilePage() {
       </div>
     );
   }
+
+  if (fetchError)
+    return (
+      <QueryState
+        loading={false}
+        error={fetchError}
+        retry={() => void refetch()}
+      />
+    );
 
   return (
     <div className="stack">
