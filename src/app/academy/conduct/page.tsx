@@ -36,8 +36,9 @@ export default function StudentConductPage() {
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
-  const [selectedEnrollmentId, setSelectedEnrollmentId] = React.useState<string>("");
+  const [courseChoice, setSelectedCourseId] = React.useState<string>("");
+  const [enrollmentChoice, setSelectedEnrollmentId] =
+    React.useState<string>("");
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
   // Issue Action Modal
@@ -57,35 +58,29 @@ export default function StudentConductPage() {
   } | null>(null);
 
   // Resolve Modal
-  const [resolveTarget, setResolveTarget] = React.useState<DisciplinaryAction | null>(null);
+  const [resolveTarget, setResolveTarget] =
+    React.useState<DisciplinaryAction | null>(null);
   const [resolutionText, setResolutionText] = React.useState("");
   const [resolveError, setResolveError] = React.useState<string | null>(null);
 
   // Query: Academy overview courses
-  const {
-    data: overviewData,
-    isLoading: overviewLoading,
-  } = useQuery({
+  const { data: overviewData, isLoading: overviewLoading } = useQuery({
     queryKey: ["academy-overview"],
     queryFn: () => getAcademyOverviewReport(),
   });
 
   const courses = overviewData?.data?.courses || [];
 
-  // Auto-select first course
-  React.useEffect(() => {
-    if (!selectedCourseId && courses.length > 0) {
-      setSelectedCourseId(courses[0].course.id);
-    }
-  }, [courses, selectedCourseId]);
+  const selectedCourseId = courses.some((c) => c.course.id === courseChoice)
+    ? courseChoice
+    : (courses[0]?.course.id ?? "");
 
-  const activeCourse = courses.find((c) => c.course.id === selectedCourseId)?.course;
+  const activeCourse = courses.find(
+    (c) => c.course.id === selectedCourseId,
+  )?.course;
 
   // Query: Enrollments for the selected course
-  const {
-    data: enrollmentsData,
-    isLoading: enrollmentsLoading,
-  } = useQuery({
+  const { data: enrollmentsData, isLoading: enrollmentsLoading } = useQuery({
     queryKey: ["course-enrollments", selectedCourseId],
     queryFn: () => listEnrollmentReports(selectedCourseId),
     enabled: !!selectedCourseId,
@@ -93,19 +88,14 @@ export default function StudentConductPage() {
 
   const enrollments: EnrollmentReport[] = enrollmentsData?.data || [];
 
-  // Auto-select first enrollment or enrollment with disciplinary actions
-  React.useEffect(() => {
-    if (enrollments.length > 0) {
-      const withDisciplinary = enrollments.find((e) => (e.activeDisciplinaryActions || 0) > 0);
-      if (withDisciplinary) {
-        setSelectedEnrollmentId(withDisciplinary.enrollmentId);
-      } else if (!selectedEnrollmentId) {
-        setSelectedEnrollmentId(enrollments[0].enrollmentId);
-      }
-    } else {
-      setSelectedEnrollmentId("");
-    }
-  }, [enrollments, selectedEnrollmentId]);
+  const selectedEnrollmentId = enrollments.some(
+    (e) => e.enrollmentId === enrollmentChoice,
+  )
+    ? enrollmentChoice
+    : ((
+        enrollments.find((e) => (e.activeDisciplinaryActions || 0) > 0) ??
+        enrollments[0]
+      )?.enrollmentId ?? "");
 
   // Query: Disciplinary actions for the selected enrollment
   const {
@@ -138,8 +128,12 @@ export default function StudentConductPage() {
       });
     },
     onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({ queryKey: ["disciplinary-actions", vars.enrollmentId] });
-      queryClient.invalidateQueries({ queryKey: ["course-enrollments", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["disciplinary-actions", vars.enrollmentId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["course-enrollments", selectedCourseId],
+      });
       setConfirmModalData(null);
       setIssueModalOpen(false);
       setEnrollmentIdInput("");
@@ -169,8 +163,12 @@ export default function StudentConductPage() {
       });
     },
     onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({ queryKey: ["disciplinary-actions", vars.enrollmentId] });
-      queryClient.invalidateQueries({ queryKey: ["course-enrollments", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["disciplinary-actions", vars.enrollmentId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["course-enrollments", selectedCourseId],
+      });
       setResolveTarget(null);
       setResolutionText("");
       showToast("Enrollment disciplinary action resolved.");
@@ -233,7 +231,7 @@ export default function StudentConductPage() {
   };
 
   const selectedEnrollmentObj = enrollments.find(
-    (e) => e.enrollmentId === selectedEnrollmentId
+    (e) => e.enrollmentId === selectedEnrollmentId,
   );
 
   return (
@@ -249,7 +247,10 @@ export default function StudentConductPage() {
         <div>
           <span className="eyebrow">ACADEMY · STUDENT CONDUCT</span>
           <h1>Clear decisions. A retained record.</h1>
-          <p>Issue and resolve disciplinary actions against specific student enrollments.</p>
+          <p>
+            Issue and resolve disciplinary actions against specific student
+            enrollments.
+          </p>
         </div>
         <button
           type="button"
@@ -302,7 +303,9 @@ export default function StudentConductPage() {
                 <span>Loading enrolled learners...</span>
               </div>
             ) : enrollments.length === 0 ? (
-              <p className="text-sm text-muted mt-2">No enrollments in this course yet.</p>
+              <p className="text-sm text-muted mt-2">
+                No enrollments in this course yet.
+              </p>
             ) : (
               <select
                 value={selectedEnrollmentId}
@@ -335,8 +338,8 @@ export default function StudentConductPage() {
                     selectedEnrollmentObj.enrollmentStatus === "active"
                       ? "green"
                       : selectedEnrollmentObj.enrollmentStatus === "suspended"
-                      ? "red"
-                      : "gold"
+                        ? "red"
+                        : "gold"
                   }`}
                 >
                   {selectedEnrollmentObj.enrollmentStatus}
@@ -362,10 +365,14 @@ export default function StudentConductPage() {
                 ? `Disciplinary Actions · ${selectedEnrollmentObj.displayName}`
                 : "Enrollment Disciplinary Actions"}
             </h2>
-            <p className="small muted mt-1">Formal records and resolution notes for this learner.</p>
+            <p className="small muted mt-1">
+              Formal records and resolution notes for this learner.
+            </p>
           </div>
           {actionsList.length > 0 && (
-            <span className="pill quiet">{actionsList.length} total records</span>
+            <span className="pill quiet">
+              {actionsList.length} total records
+            </span>
           )}
         </div>
 
@@ -382,17 +389,25 @@ export default function StudentConductPage() {
         ) : !selectedEnrollmentId ? (
           <div className="empty p-12 text-center text-muted">
             <Users className="w-8 h-8 mx-auto mb-2 text-muted/40" />
-            <p className="font-medium">Select a student enrollment to view disciplinary history</p>
+            <p className="font-medium">
+              Select a student enrollment to view disciplinary history
+            </p>
           </div>
         ) : actionsList.length === 0 ? (
           <div className="empty p-12 text-center text-muted">
             <Shield className="w-8 h-8 mx-auto mb-2 text-green-500/60" />
             <h3 className="font-medium text-ink">Good standing</h3>
-            <p className="text-xs mt-1">No disciplinary actions or formal warnings issued against this enrollment.</p>
+            <p className="text-xs mt-1">
+              No disciplinary actions or formal warnings issued against this
+              enrollment.
+            </p>
           </div>
         ) : (
           actionsList.map((a) => (
-            <div key={a.id} className="listrow border-t border-border-default p-4 flex items-start gap-4">
+            <div
+              key={a.id}
+              className="listrow border-t border-border-default p-4 flex items-start gap-4"
+            >
               <span className="tileicon shrink-0 mt-1">
                 <Shield className="w-4 h-4" />
               </span>
@@ -404,14 +419,15 @@ export default function StudentConductPage() {
                       a.status === "resolved"
                         ? "green"
                         : a.status === "active"
-                        ? "red"
-                        : "gold"
+                          ? "red"
+                          : "gold"
                     }`}
                   >
                     {a.status}
                   </span>
                   <span className="text-xs text-muted">
-                    Issued: {new Date(a.issuedAt).toLocaleDateString(undefined, {
+                    Issued:{" "}
+                    {new Date(a.issuedAt).toLocaleDateString(undefined, {
                       year: "numeric",
                       month: "short",
                       day: "numeric",
@@ -419,15 +435,20 @@ export default function StudentConductPage() {
                   </span>
                 </div>
 
-                <p className="text-xs text-ink/90 leading-relaxed">{a.reason}</p>
+                <p className="text-xs text-ink/90 leading-relaxed">
+                  {a.reason}
+                </p>
 
                 {a.resolutionNote && (
                   <div className="p-2.5 rounded bg-surface-subtle border border-border-default/60 text-xs mt-2 space-y-0.5">
-                    <span className="font-semibold text-ink block">Resolution Outcome:</span>
+                    <span className="font-semibold text-ink block">
+                      Resolution Outcome:
+                    </span>
                     <p className="text-muted italic">{a.resolutionNote}</p>
                     {a.resolvedAt && (
                       <span className="text-[11px] text-muted block mt-1">
-                        Resolved on {new Date(a.resolvedAt).toLocaleDateString()}
+                        Resolved on{" "}
+                        {new Date(a.resolvedAt).toLocaleDateString()}
                       </span>
                     )}
                   </div>
@@ -455,7 +476,8 @@ export default function StudentConductPage() {
       <div className="notice mt-2">
         <HelpCircle className="w-4 h-4 shrink-0 text-gold-text" />
         <span>
-          Actions apply to the selected enrollment. Resolving an action records the formal outcome without removing its historical audit trail.
+          Actions apply to the selected enrollment. Resolving an action records
+          the formal outcome without removing its historical audit trail.
         </span>
       </div>
 
@@ -511,12 +533,20 @@ export default function StudentConductPage() {
                 Action type
                 <select
                   value={actionType}
-                  onChange={(e) => setActionType(e.target.value as any)}
+                  onChange={(e) =>
+                    setActionType(e.target.value as typeof actionType)
+                  }
                 >
                   <option value="warning">Warning (recorded notice)</option>
-                  <option value="probation">Probation (academic or behavioral monitoring)</option>
-                  <option value="suspension">Suspension (temporary lock on course access)</option>
-                  <option value="disqualification">Disqualification (permanent removal)</option>
+                  <option value="probation">
+                    Probation (academic or behavioral monitoring)
+                  </option>
+                  <option value="suspension">
+                    Suspension (temporary lock on course access)
+                  </option>
+                  <option value="disqualification">
+                    Disqualification (permanent removal)
+                  </option>
                 </select>
               </label>
 
@@ -570,14 +600,18 @@ export default function StudentConductPage() {
 
             <div
               className={`notice ${
-                ["suspension", "disqualification"].includes(confirmModalData.type)
+                ["suspension", "disqualification"].includes(
+                  confirmModalData.type,
+                )
                   ? "error"
                   : ""
               }`}
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                {["suspension", "disqualification"].includes(confirmModalData.type)
+                {["suspension", "disqualification"].includes(
+                  confirmModalData.type,
+                )
                   ? "This will change the enrollment’s access status and locks course materials."
                   : "This records a formal action against the student's enrollment."}{" "}
                 Please verify before proceeding.
@@ -629,7 +663,8 @@ export default function StudentConductPage() {
           >
             <h2>Resolve disciplinary action</h2>
             <p className="small muted">
-              Describe the resolution outcome. The audit record remains in the enrollment history.
+              Describe the resolution outcome. The audit record remains in the
+              enrollment history.
             </p>
 
             <form onSubmit={handleResolveAction} className="space-y-4">

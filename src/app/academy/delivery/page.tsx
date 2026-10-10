@@ -40,20 +40,29 @@ export default function DeliveryOperationsPage() {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
 
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
-  const [filter, setFilter] = React.useState<"all" | "scheduled" | "live" | "completed" | "cancelled">("all");
+  const [courseChoice, setSelectedCourseId] = React.useState<string>("");
+  const [filter, setFilter] = React.useState<
+    "all" | "scheduled" | "live" | "completed" | "cancelled"
+  >("all");
 
   // Detail Modal
-  const [activeSession, setActiveSession] = React.useState<ClassSession | null>(null);
-  const [detailTab, setDetailTab] = React.useState<"details" | "recordings" | "history">("details");
+  const [activeSession, setActiveSession] = React.useState<ClassSession | null>(
+    null,
+  );
+  const [detailTab, setDetailTab] = React.useState<
+    "details" | "recordings" | "history"
+  >("details");
 
   // Form Modals
   const [scheduleModalOpen, setScheduleModalOpen] = React.useState(false);
   const [rescheduleModalOpen, setRescheduleModalOpen] = React.useState(false);
-  const [actionModal, setActionModal] = React.useState<{ session: ClassSession; kind: "cancel" | "recording" } | null>(null);
+  const [actionModal, setActionModal] = React.useState<{
+    session: ClassSession;
+    kind: "cancel" | "recording";
+  } | null>(null);
 
   // Form Fields - Schedule
-  const [newWeekId, setNewWeekId] = React.useState("");
+  const [weekChoice, setNewWeekId] = React.useState("");
   const [newTitle, setNewTitle] = React.useState("");
   const [newUrl, setNewUrl] = React.useState("");
   const [newStart, setNewStart] = React.useState("");
@@ -64,7 +73,9 @@ export default function DeliveryOperationsPage() {
   const [rescheduleStart, setRescheduleStart] = React.useState("");
   const [rescheduleEnd, setRescheduleEnd] = React.useState("");
   const [rescheduleReason, setRescheduleReason] = React.useState("");
-  const [rescheduleError, setRescheduleError] = React.useState<string | null>(null);
+  const [rescheduleError, setRescheduleError] = React.useState<string | null>(
+    null,
+  );
 
   // Action fields
   const [actionReason, setActionReason] = React.useState("");
@@ -85,14 +96,13 @@ export default function DeliveryOperationsPage() {
 
   const courses = overviewData?.data?.courses || [];
 
-  // Auto-select first course if not selected
-  React.useEffect(() => {
-    if (!selectedCourseId && courses.length > 0) {
-      setSelectedCourseId(courses[0].course.id);
-    }
-  }, [courses, selectedCourseId]);
+  const selectedCourseId = courses.some((c) => c.course.id === courseChoice)
+    ? courseChoice
+    : (courses[0]?.course.id ?? "");
 
-  const activeCourseItem = courses.find((c) => c.course.id === selectedCourseId);
+  const activeCourseItem = courses.find(
+    (c) => c.course.id === selectedCourseId,
+  );
   const selectedCourse = activeCourseItem?.course;
 
   // Query: Sessions for selected course
@@ -128,12 +138,9 @@ export default function DeliveryOperationsPage() {
 
   const weeks: CurriculumWeek[] = contentData?.data?.weeks || [];
 
-  // Set default week when weeks load
-  React.useEffect(() => {
-    if (weeks.length > 0 && !newWeekId) {
-      setNewWeekId(weeks[0].id);
-    }
-  }, [weeks, newWeekId]);
+  const newWeekId = weeks.some((w) => w.id === weekChoice)
+    ? weekChoice
+    : (weeks[0]?.id ?? "");
 
   const formatDateWAT = (v: string) => {
     try {
@@ -155,11 +162,20 @@ export default function DeliveryOperationsPage() {
     .filter((s) => (filter === "all" ? true : s.status === filter))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
-  const scheduledCount = sessions.filter((s) => s.status === "scheduled").length;
+  const scheduledCount = sessions.filter(
+    (s) => s.status === "scheduled",
+  ).length;
   const liveCount = sessions.filter((s) => s.status === "live").length;
-  const completedCount = sessions.filter((s) => s.status === "completed").length;
-  const cancelledCount = sessions.filter((s) => s.status === "cancelled").length;
-  const recordingLinksCount = sessions.reduce((acc, s) => acc + (s.recordings?.length || 0), 0);
+  const completedCount = sessions.filter(
+    (s) => s.status === "completed",
+  ).length;
+  const cancelledCount = sessions.filter(
+    (s) => s.status === "cancelled",
+  ).length;
+  const recordingLinksCount = sessions.reduce(
+    (acc, s) => acc + (s.recordings?.length || 0),
+    0,
+  );
 
   // Mutation: Create Class Session
   const createMutation = useMutation({
@@ -173,7 +189,9 @@ export default function DeliveryOperationsPage() {
       return createClassSession(selectedCourseId, vars);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["course-sessions", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["course-sessions", selectedCourseId],
+      });
       queryClient.invalidateQueries({ queryKey: ["academy-overview"] });
       setScheduleModalOpen(false);
       setNewTitle("");
@@ -187,7 +205,9 @@ export default function DeliveryOperationsPage() {
       if (isKybernApiError(err)) {
         setFormError(err.message);
       } else {
-        setFormError("Failed to schedule class session. Please check your inputs.");
+        setFormError(
+          "Failed to schedule class session. Please check your inputs.",
+        );
       }
     },
   });
@@ -209,7 +229,9 @@ export default function DeliveryOperationsPage() {
       });
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["course-sessions", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["course-sessions", selectedCourseId],
+      });
       setActiveSession(data.data);
       setRescheduleModalOpen(false);
       setRescheduleReason("");
@@ -238,7 +260,9 @@ export default function DeliveryOperationsPage() {
       });
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["course-sessions", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["course-sessions", selectedCourseId],
+      });
       setActiveSession(data.data);
       setActionModal(null);
       setActionReason("");
@@ -269,7 +293,9 @@ export default function DeliveryOperationsPage() {
       });
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["course-sessions", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["course-sessions", selectedCourseId],
+      });
       setActiveSession(data.data);
       setActionModal(null);
       setRecordingTitle("");
@@ -397,7 +423,10 @@ export default function DeliveryOperationsPage() {
         <div>
           <span className="eyebrow">ACADEMY MANAGEMENT · DELIVERY</span>
           <h1>Keep every live class on track.</h1>
-          <p>Coordinate the schedule, publish recordings, and review live delivery sessions.</p>
+          <p>
+            Coordinate the schedule, publish recordings, and review live
+            delivery sessions.
+          </p>
         </div>
         <button
           type="button"
@@ -436,7 +465,8 @@ export default function DeliveryOperationsPage() {
               >
                 {courses.map((item) => (
                   <option key={item.course.id} value={item.course.id}>
-                    {item.course.code} — {item.course.name} ({item.course.status})
+                    {item.course.code} — {item.course.name} (
+                    {item.course.status})
                   </option>
                 ))}
               </select>
@@ -451,15 +481,19 @@ export default function DeliveryOperationsPage() {
                     selectedCourse.status === "published"
                       ? "green"
                       : selectedCourse.status === "draft"
-                      ? "gold"
-                      : ""
+                        ? "gold"
+                        : ""
                   }`}
                 >
                   {selectedCourse.status}
                 </span>
-                <span className="pill quiet">{weeks.length} syllabus weeks</span>
+                <span className="pill quiet">
+                  {weeks.length} syllabus weeks
+                </span>
               </div>
-              <p className="small muted mt-2">Times formatted in West Africa Time (WAT)</p>
+              <p className="small muted mt-2">
+                Times formatted in West Africa Time (WAT)
+              </p>
             </div>
           )}
         </div>
@@ -508,7 +542,9 @@ export default function DeliveryOperationsPage() {
       <section className="card">
         <div className="toolbar between wrap">
           <div className="row wrap gap-2">
-            {(["all", "scheduled", "live", "completed", "cancelled"] as const).map((f) => (
+            {(
+              ["all", "scheduled", "live", "completed", "cancelled"] as const
+            ).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -519,7 +555,9 @@ export default function DeliveryOperationsPage() {
               </button>
             ))}
           </div>
-          <span className="small muted">{filteredSessions.length} sessions</span>
+          <span className="small muted">
+            {filteredSessions.length} sessions
+          </span>
         </div>
 
         {sessionsLoading ? (
@@ -577,10 +615,10 @@ export default function DeliveryOperationsPage() {
                       s.status === "completed"
                         ? "green"
                         : s.status === "cancelled"
-                        ? "red"
-                        : s.status === "live"
-                        ? "gold"
-                        : ""
+                          ? "red"
+                          : s.status === "live"
+                            ? "gold"
+                            : ""
                     }`}
                   >
                     {s.status}
@@ -627,10 +665,10 @@ export default function DeliveryOperationsPage() {
                     activeSession.status === "completed"
                       ? "green"
                       : activeSession.status === "cancelled"
-                      ? "red"
-                      : activeSession.status === "live"
-                      ? "gold"
-                      : ""
+                        ? "red"
+                        : activeSession.status === "live"
+                          ? "gold"
+                          : ""
                   }`}
                 >
                   {activeSession.status}
@@ -681,8 +719,9 @@ export default function DeliveryOperationsPage() {
                   <div>
                     <dt>Curriculum Week</dt>
                     <dd>
-                      {weeks.find((w) => w.id === activeSession.curriculumWeekId)?.title ||
-                        activeSession.curriculumWeekId}
+                      {weeks.find(
+                        (w) => w.id === activeSession.curriculumWeekId,
+                      )?.title || activeSession.curriculumWeekId}
                     </dd>
                   </div>
                   <div>
@@ -719,39 +758,47 @@ export default function DeliveryOperationsPage() {
                   <div className="notice error">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>
-                      Cancelled: {activeSession.cancellationReason || "No reason specified."}
+                      Cancelled:{" "}
+                      {activeSession.cancellationReason ||
+                        "No reason specified."}
                     </span>
                   </div>
                 )}
 
                 <div className="row wrap gap-3 pt-3 border-t border-border-default">
-                  {activeSession.status !== "cancelled" && activeSession.status !== "completed" && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => {
-                          setRescheduleStart(activeSession.startsAt.slice(0, 16));
-                          setRescheduleEnd(activeSession.endsAt.slice(0, 16));
-                          setRescheduleReason("");
-                          setRescheduleError(null);
-                          setRescheduleModalOpen(true);
-                        }}
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Reschedule session</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn danger"
-                        onClick={() =>
-                          setActionModal({ session: activeSession, kind: "cancel" })
-                        }
-                      >
-                        Cancel session
-                      </button>
-                    </>
-                  )}
+                  {activeSession.status !== "cancelled" &&
+                    activeSession.status !== "completed" && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            setRescheduleStart(
+                              activeSession.startsAt.slice(0, 16),
+                            );
+                            setRescheduleEnd(activeSession.endsAt.slice(0, 16));
+                            setRescheduleReason("");
+                            setRescheduleError(null);
+                            setRescheduleModalOpen(true);
+                          }}
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Reschedule session</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn danger"
+                          onClick={() =>
+                            setActionModal({
+                              session: activeSession,
+                              kind: "cancel",
+                            })
+                          }
+                        >
+                          Cancel session
+                        </button>
+                      </>
+                    )}
                 </div>
               </div>
             )}
@@ -766,7 +813,10 @@ export default function DeliveryOperationsPage() {
                       type="button"
                       className="btn primary"
                       onClick={() =>
-                        setActionModal({ session: activeSession, kind: "recording" })
+                        setActionModal({
+                          session: activeSession,
+                          kind: "recording",
+                        })
                       }
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -775,11 +825,17 @@ export default function DeliveryOperationsPage() {
                   )}
                 </div>
 
-                {!activeSession.recordings || activeSession.recordings.length === 0 ? (
+                {!activeSession.recordings ||
+                activeSession.recordings.length === 0 ? (
                   <div className="empty p-8 text-center text-muted">
                     <Video className="w-6 h-6 mx-auto mb-2 text-muted/50" />
-                    <p className="text-sm font-medium">No recordings published for this class yet.</p>
-                    <p className="text-xs mt-1">Once the live recording is processed, publish the link for learners.</p>
+                    <p className="text-sm font-medium">
+                      No recordings published for this class yet.
+                    </p>
+                    <p className="text-xs mt-1">
+                      Once the live recording is processed, publish the link for
+                      learners.
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -814,7 +870,8 @@ export default function DeliveryOperationsPage() {
             {detailTab === "history" && (
               <div className="space-y-4">
                 <h3>Schedule Modifications</h3>
-                {!activeSession.reschedules || activeSession.reschedules.length === 0 ? (
+                {!activeSession.reschedules ||
+                activeSession.reschedules.length === 0 ? (
                   <div className="empty p-8 text-center text-muted">
                     <History className="w-6 h-6 mx-auto mb-2 text-muted/50" />
                     <p className="text-sm">Session has not been rescheduled.</p>
@@ -827,11 +884,16 @@ export default function DeliveryOperationsPage() {
                         className="card pad border border-border-default space-y-1 text-xs"
                       >
                         <div className="between">
-                          <span className="font-semibold text-ink">Modification #{idx + 1}</span>
-                          <span className="text-muted">Actor: {item.actorUserId}</span>
+                          <span className="font-semibold text-ink">
+                            Modification #{idx + 1}
+                          </span>
+                          <span className="text-muted">
+                            Actor: {item.actorUserId}
+                          </span>
                         </div>
                         <p className="text-muted">
-                          Originally scheduled from {formatDateWAT(item.previousStartsAt)} to{" "}
+                          Originally scheduled from{" "}
+                          {formatDateWAT(item.previousStartsAt)} to{" "}
                           {formatDateWAT(item.previousEndsAt)}
                         </p>
                       </div>
@@ -869,8 +931,9 @@ export default function DeliveryOperationsPage() {
               <div className="p-4 rounded-lg bg-surface-subtle text-muted text-xs space-y-2">
                 <AlertTriangle className="w-5 h-5 text-gold-text" />
                 <p>
-                  This course does not have an approved curriculum with weekly modules yet.
-                  Please approve a curriculum version before scheduling class sessions.
+                  This course does not have an approved curriculum with weekly
+                  modules yet. Please approve a curriculum version before
+                  scheduling class sessions.
                 </p>
               </div>
             ) : (
@@ -1033,7 +1096,9 @@ export default function DeliveryOperationsPage() {
                   className="btn primary"
                   disabled={rescheduleMutation.isPending}
                 >
-                  {rescheduleMutation.isPending ? "Rescheduling..." : "Confirm reschedule"}
+                  {rescheduleMutation.isPending
+                    ? "Rescheduling..."
+                    : "Confirm reschedule"}
                 </button>
               </div>
             </form>
@@ -1105,20 +1170,24 @@ export default function DeliveryOperationsPage() {
                   type="button"
                   className="btn"
                   onClick={() => setActionModal(null)}
-                  disabled={cancelMutation.isPending || recordingMutation.isPending}
+                  disabled={
+                    cancelMutation.isPending || recordingMutation.isPending
+                  }
                 >
                   Back
                 </button>
                 <button
                   type="submit"
                   className={`btn ${actionModal.kind === "cancel" ? "danger" : "primary"}`}
-                  disabled={cancelMutation.isPending || recordingMutation.isPending}
+                  disabled={
+                    cancelMutation.isPending || recordingMutation.isPending
+                  }
                 >
                   {cancelMutation.isPending || recordingMutation.isPending
                     ? "Submitting..."
                     : actionModal.kind === "cancel"
-                    ? "Cancel session"
-                    : "Publish recording"}
+                      ? "Cancel session"
+                      : "Publish recording"}
                 </button>
               </div>
             </form>

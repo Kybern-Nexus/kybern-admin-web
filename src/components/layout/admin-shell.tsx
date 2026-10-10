@@ -127,6 +127,23 @@ function routeMatches(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
 }
 
+function readNavGroups() {
+  try {
+    return localStorage.getItem("kybern-admin-nav-groups-v1") || "{}";
+  } catch {
+    return "{}";
+  }
+}
+const emptyNavGroups = () => "{}";
+function subscribeNavGroups(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("kybern-nav-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("kybern-nav-change", onChange);
+  };
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -162,65 +179,41 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
 
-  // Nav group open/closed states
-  const [expandedGroups, setExpandedGroups] = React.useState<
-    Record<string, boolean>
-  >({
+  // Read persisted preferences through React's external-store boundary.
+  const savedGroups = React.useSyncExternalStore(
+    subscribeNavGroups,
+    readNavGroups,
+    emptyNavGroups,
+  );
+  const [groupOverrides, setGroupOverrides] = React.useState<{
+    path: string;
+    values: Record<string, boolean>;
+  }>({ path: pathname, values: {} });
+  const expandedGroups: Record<string, boolean> = {
     staff: true,
     academy: true,
     consulting: false,
     content: false,
     finance: true,
     account: false,
-  });
-
-  React.useEffect(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("kybern-admin-nav-groups-v1") || "{}",
-      );
-      setExpandedGroups((previous) => {
-        const next = { ...previous };
-        for (const group of adminNavGroups) {
-          if (typeof saved[group.id] === "boolean")
-            next[group.id] = saved[group.id];
-          if (
-            group.items.some((item) =>
-              routeMatches(window.location.pathname, item.href),
-            )
-          )
-            next[group.id] = true;
-        }
-        return next;
-      });
-    } catch {
-      /* Keep default navigation when storage is unavailable. */
-    }
-  }, []);
-
-  // Keep active group expanded
-  React.useEffect(() => {
-    adminNavGroups.forEach((group) => {
-      const isInside = group.items.some((item) =>
-        routeMatches(pathname, item.href),
-      );
-      if (isInside) {
-        setExpandedGroups((prev) => {
-          if (!prev[group.id]) {
-            const next = { ...prev, [group.id]: true };
-            try {
-              localStorage.setItem(
-                "kybern-admin-nav-groups-v1",
-                JSON.stringify(next),
-              );
-            } catch {}
-            return next;
-          }
-          return prev;
-        });
+  };
+  try {
+    const saved: unknown = JSON.parse(savedGroups);
+    if (saved && typeof saved === "object") {
+      for (const group of adminNavGroups) {
+        const value = (saved as Record<string, unknown>)[group.id];
+        if (typeof value === "boolean") expandedGroups[group.id] = value;
       }
-    });
-  }, [pathname]);
+    }
+  } catch {
+    /* Use defaults for invalid storage. */
+  }
+  for (const group of adminNavGroups) {
+    if (group.items.some((item) => routeMatches(pathname, item.href)))
+      expandedGroups[group.id] = true;
+  }
+  if (groupOverrides.path === pathname)
+    Object.assign(expandedGroups, groupOverrides.values);
 
   // Handle ⌘K shortcut
   React.useEffect(() => {
@@ -239,16 +232,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleGroup = (groupId: string) => {
-    setExpandedGroups((prev) => {
-      const next = { ...prev, [groupId]: !prev[groupId] };
-      try {
-        localStorage.setItem(
-          "kybern-admin-nav-groups-v1",
-          JSON.stringify(next),
-        );
-      } catch {}
-      return next;
-    });
+    const next = { ...expandedGroups, [groupId]: !expandedGroups[groupId] };
+    setGroupOverrides({ path: pathname, values: next });
+    try {
+      localStorage.setItem("kybern-admin-nav-groups-v1", JSON.stringify(next));
+      window.dispatchEvent(new Event("kybern-nav-change"));
+    } catch {
+      /* The preference still works for this page. */
+    }
   };
 
   // Find active item info for breadcrumb

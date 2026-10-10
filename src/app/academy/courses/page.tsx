@@ -64,15 +64,19 @@ export default function CoursesManagementPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
-  const [activeTab, setActiveTab] = React.useState<"overview" | "team" | "curriculum">("overview");
+  const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(
+    null,
+  );
+  const [activeTab, setActiveTab] = React.useState<
+    "overview" | "team" | "curriculum"
+  >("overview");
 
   // Modals
   const [createModalOpen, setCreateModalOpen] = React.useState(false);
   const [modalError, setModalError] = React.useState<string | null>(null);
 
   // Form State
-  const [targetCohortId, setTargetCohortId] = React.useState("");
+  const [cohortChoice, setTargetCohortId] = React.useState("");
   const [courseName, setCourseName] = React.useState("");
   const [courseCode, setCourseCode] = React.useState("");
   const [tuitionAmount, setTuitionAmount] = React.useState("350000");
@@ -127,26 +131,30 @@ export default function CoursesManagementPage() {
     curriculaInReview: rc.metrics.curriculaInReview,
   }));
 
-  // Set default cohort when modal opens
-  React.useEffect(() => {
-    if (draftCohorts.length > 0 && !targetCohortId) {
-      setTargetCohortId(draftCohorts[0].id);
-    }
-  }, [draftCohorts, targetCohortId]);
+  const targetCohortId = draftCohorts.some((c) => c.id === cohortChoice)
+    ? cohortChoice
+    : (draftCohorts[0]?.id ?? "");
 
   // Create course mutation
   const createMutation = useMutation({
-    mutationFn: async (payload: { cohortId: string; data: CreateCourseRequest }) => {
+    mutationFn: async (payload: {
+      cohortId: string;
+      data: CreateCourseRequest;
+    }) => {
       return await createCourse(payload.cohortId, payload.data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "reports", "overview"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "reports", "overview"],
+      });
       queryClient.invalidateQueries({ queryKey: ["admin", "cohorts"] });
       setCreateModalOpen(false);
       resetForm();
     },
     onError: (err) => {
-      setModalError(isKybernApiError(err) ? err.message : "Failed to create course.");
+      setModalError(
+        isKybernApiError(err) ? err.message : "Failed to create course.",
+      );
     },
   });
 
@@ -188,7 +196,7 @@ export default function CoursesManagementPage() {
     (c) =>
       c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.cohortName.toLowerCase().includes(searchQuery.toLowerCase())
+      c.cohortName.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId);
@@ -209,11 +217,19 @@ export default function CoursesManagementPage() {
         {/* Title */}
         <div className="between wrap pagehead">
           <div>
-            <span className="eyebrow">ACADEMY &middot; {selectedCourse.cohortName}</span>
+            <span className="eyebrow">
+              ACADEMY &middot; {selectedCourse.cohortName}
+            </span>
             <h1>{selectedCourse.name}</h1>
-            <p>Course {selectedCourse.code} &middot; Live, instructor-led learning</p>
+            <p>
+              Course {selectedCourse.code} &middot; Live, instructor-led
+              learning
+            </p>
           </div>
-          <Link href={`/academy/cohorts/${selectedCourse.cohortId}`} className="btn quiet">
+          <Link
+            href={`/academy/cohorts/${selectedCourse.cohortId}`}
+            className="btn quiet"
+          >
             <span>View cohort</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -285,7 +301,10 @@ export default function CoursesManagementPage() {
               </div>
             </div>
 
-            <div className="columns" style={{ gridTemplateColumns: "1.4fr 1fr" }}>
+            <div
+              className="columns"
+              style={{ gridTemplateColumns: "1.4fr 1fr" }}
+            >
               <div className="card pad space-y-3">
                 <h2>Administrative context</h2>
                 <div className="grid grid-cols-2 gap-4 mt-3">
@@ -295,14 +314,20 @@ export default function CoursesManagementPage() {
                   </div>
                   <div>
                     <span className="small muted block">Cohort</span>
-                    <b>{selectedCourse.cohortName} ({selectedCourse.cohortCode})</b>
+                    <b>
+                      {selectedCourse.cohortName} ({selectedCourse.cohortCode})
+                    </b>
                   </div>
                   <div>
-                    <span className="small muted block">Curricula in review</span>
+                    <span className="small muted block">
+                      Curricula in review
+                    </span>
                     <b>{selectedCourse.curriculaInReview} versions</b>
                   </div>
                   <div>
-                    <span className="small muted block">Session attendance</span>
+                    <span className="small muted block">
+                      Session attendance
+                    </span>
                     <b>Live tracking</b>
                   </div>
                 </div>
@@ -319,7 +344,10 @@ export default function CoursesManagementPage() {
                     <span>Review pending curriculum drafts</span>
                     <ArrowRight className="w-3.5 h-3.5 text-muted" />
                   </Link>
-                  <Link href={`/academy/cohorts/${selectedCourse.cohortId}`} className="screenlink">
+                  <Link
+                    href={`/academy/cohorts/${selectedCourse.cohortId}`}
+                    className="screenlink"
+                  >
                     <span>Open parent cohort workspace</span>
                     <ArrowRight className="w-3.5 h-3.5 text-muted" />
                   </Link>
@@ -334,7 +362,8 @@ export default function CoursesManagementPage() {
           <div className="card pad space-y-4">
             <h2>Assigned teaching staff</h2>
             <p className="small muted">
-              Instructors with assigned teaching permissions and active responsibility for delivery.
+              Instructors with assigned teaching permissions and active
+              responsibility for delivery.
             </p>
             <div className="space-y-2 mt-3">
               {(workforce || []).map((m) => (
@@ -343,10 +372,16 @@ export default function CoursesManagementPage() {
                   className="between p-3 rounded-control border border-border-default bg-surface-subtle"
                 >
                   <div>
-                    <b className="text-xs block">Staff Member &middot; {m.relationship}</b>
-                    <span className="mono text-xs text-muted">ID: {m.identityUserId}</span>
+                    <b className="text-xs block">
+                      Staff Member &middot; {m.relationship}
+                    </b>
+                    <span className="mono text-xs text-muted">
+                      ID: {m.identityUserId}
+                    </span>
                   </div>
-                  <span className="pill green small text-[10px]">{m.status}</span>
+                  <span className="pill green small text-[10px]">
+                    {m.status}
+                  </span>
                 </div>
               ))}
             </div>
@@ -358,7 +393,8 @@ export default function CoursesManagementPage() {
           <div className="card pad space-y-4">
             <h2>Curriculum & delivery review</h2>
             <p className="small muted">
-              Manage syllabus progressions and navigate to the live session operations deck.
+              Manage syllabus progressions and navigate to the live session
+              operations deck.
             </p>
             <div className="row gap-3 pt-2">
               <Link href="/academy/curricula" className="btn primary">
@@ -384,7 +420,10 @@ export default function CoursesManagementPage() {
         <div>
           <span className="eyebrow">ACADEMY &middot; OPERATIONS</span>
           <h1>Courses & instructors.</h1>
-          <p>Configure tuition rates, assign instructors, and review live delivery progression.</p>
+          <p>
+            Configure tuition rates, assign instructors, and review live
+            delivery progression.
+          </p>
         </div>
         <div className="row wrap gap-3">
           <button
@@ -447,12 +486,16 @@ export default function CoursesManagementPage() {
               ) : filteredCourses.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
-                    No Academy courses registered yet. Create a course under a draft cohort to start building your curriculum.
+                    No Academy courses registered yet. Create a course under a
+                    draft cohort to start building your curriculum.
                   </td>
                 </tr>
               ) : (
                 filteredCourses.map((c) => (
-                  <tr key={c.id} className="hover:bg-surface-subtle/50 transition-colors">
+                  <tr
+                    key={c.id}
+                    className="hover:bg-surface-subtle/50 transition-colors"
+                  >
                     <td>
                       <strong>{c.name}</strong>
                       <small className="mono block text-muted">{c.code}</small>
@@ -467,18 +510,22 @@ export default function CoursesManagementPage() {
                           c.status === "published"
                             ? "green"
                             : c.status === "draft"
-                            ? "gold"
-                            : "blue"
+                              ? "gold"
+                              : "blue"
                         }`}
                       >
                         {c.status}
                       </span>
                     </td>
                     <td>
-                      <span className="mono">{c.activeEnrollments} students</span>
+                      <span className="mono">
+                        {c.activeEnrollments} students
+                      </span>
                     </td>
                     <td>
-                      <span className="small text-muted">{c.upcomingSessions} scheduled</span>
+                      <span className="small text-muted">
+                        {c.upcomingSessions} scheduled
+                      </span>
                     </td>
                     <td>
                       <button
@@ -523,11 +570,13 @@ export default function CoursesManagementPage() {
             <form onSubmit={handleCreateCourse} className="space-y-4 text-sm">
               <div>
                 <label className="small muted block mb-1">
-                  Target cohort (must be draft status) <span className="text-red">*</span>
+                  Target cohort (must be draft status){" "}
+                  <span className="text-red">*</span>
                 </label>
                 {draftCohorts.length === 0 ? (
                   <div className="p-3 rounded-control bg-surface-subtle border border-border-default text-xs text-muted">
-                    No draft cohorts available. Create a new draft cohort first in Academy Cohorts.
+                    No draft cohorts available. Create a new draft cohort first
+                    in Academy Cohorts.
                   </div>
                 ) : (
                   <select
@@ -603,7 +652,8 @@ export default function CoursesManagementPage() {
                   <option value="">— Select lead instructor —</option>
                   {(workforce || []).map((m) => (
                     <option key={m.id} value={m.identityUserId}>
-                      Staff ({m.relationship}) &middot; ID {m.identityUserId.slice(0, 8)}
+                      Staff ({m.relationship}) &middot; ID{" "}
+                      {m.identityUserId.slice(0, 8)}
                     </option>
                   ))}
                 </select>
@@ -630,7 +680,9 @@ export default function CoursesManagementPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending || draftCohorts.length === 0}
+                  disabled={
+                    createMutation.isPending || draftCohorts.length === 0
+                  }
                   className="btn primary"
                 >
                   {createMutation.isPending ? "Creating..." : "Create course"}

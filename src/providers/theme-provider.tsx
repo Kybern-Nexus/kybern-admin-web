@@ -10,7 +10,9 @@ interface ThemeContextType {
   setTheme: (theme: Theme) => void;
 }
 
-const ThemeContext = React.createContext<ThemeContextType | undefined>(undefined);
+const ThemeContext = React.createContext<ThemeContextType | undefined>(
+  undefined,
+);
 
 const THEME_STORAGE_KEY = "kybern_admin_theme_preference";
 
@@ -47,62 +49,67 @@ function getStoredTheme(): Theme {
   return "system";
 }
 
+function subscribeTheme(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("kybern-theme-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("kybern-theme-change", onChange);
+  };
+}
+function subscribeSystemTheme(onChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const serverTheme = (): Theme => "system";
+const serverLight = () => false;
+const hydratedClient = () => true;
+const subscribeHydration = () => () => {};
+const systemDark = () =>
+  window.matchMedia("(prefers-color-scheme: dark)").matches;
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = React.useState<Theme>("system");
-  const [resolvedTheme, setResolvedTheme] = React.useState<"light" | "dark">("light");
-
-  const [restored, setRestored] = React.useState(false);
+  const stored = React.useSyncExternalStore(
+    subscribeTheme,
+    getStoredTheme,
+    serverTheme,
+  );
+  const dark = React.useSyncExternalStore(
+    subscribeSystemTheme,
+    systemDark,
+    serverLight,
+  );
+  const hydrated = React.useSyncExternalStore(
+    subscribeHydration,
+    hydratedClient,
+    serverLight,
+  );
+  const [fallback, setFallback] = React.useState<Theme | null>(null);
+  const theme = fallback ?? stored;
+  const resolvedTheme: "light" | "dark" =
+    theme === "dark" || (theme === "system" && dark) ? "dark" : "light";
   React.useEffect(() => {
-    setThemeState(getStoredTheme());
-    setRestored(true);
-  }, []);
-
-  React.useEffect(() => {
-    if (!restored) return;
-    const root = document.documentElement;
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-    const applyTheme = () => {
-      const isDark =
-        theme === "dark" || (theme === "system" && mediaQuery.matches);
-      if (isDark) {
-        root.classList.add("dark");
-        root.style.colorScheme = "dark";
-        setResolvedTheme("dark");
-      } else {
-        root.classList.remove("dark");
-        root.style.colorScheme = "light";
-        setResolvedTheme("light");
-      }
-    };
-
-    applyTheme();
-
-    const handleChange = () => {
-      if (theme === "system") {
-        applyTheme();
-      }
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [theme, restored]);
-
+    if (!hydrated) return;
+    document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme, hydrated]);
   const setTheme = React.useCallback((newTheme: Theme) => {
-    setThemeState(newTheme);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, newTheme);
+      setFallback(null);
+      window.dispatchEvent(new Event("kybern-theme-change"));
     } catch {
-      // Storage unavailable fallback
+      setFallback(newTheme);
     }
   }, []);
-
   const value = React.useMemo(
     () => ({ theme, resolvedTheme, setTheme }),
-    [theme, resolvedTheme, setTheme]
+    [theme, resolvedTheme, setTheme],
   );
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
 }
 
 export function useTheme() {

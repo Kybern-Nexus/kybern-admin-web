@@ -30,13 +30,16 @@ export default function ProjectPortfolioPage() {
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
 
-  const [filter, setFilter] = React.useState<"all" | ContentProjectStatus>("all");
+  const [filter, setFilter] = React.useState<"all" | ContentProjectStatus>(
+    "all",
+  );
   const [searchQuery, setSearchQuery] = React.useState("");
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
   // Editor Modal
   const [editorOpen, setEditorOpen] = React.useState(false);
-  const [editingProject, setEditingProject] = React.useState<AdminContentProject | null>(null);
+  const [editingProject, setEditingProject] =
+    React.useState<AdminContentProject | null>(null);
 
   // Form State
   const [title, setTitle] = React.useState("");
@@ -59,7 +62,8 @@ export default function ProjectPortfolioPage() {
   } | null>(null);
 
   // Preview Modal
-  const [previewProject, setPreviewProject] = React.useState<AdminContentProject | null>(null);
+  const [previewProject, setPreviewProject] =
+    React.useState<AdminContentProject | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -304,9 +308,13 @@ export default function ProjectPortfolioPage() {
     );
   });
 
-  const publishedCount = projects.filter((p) => p.status === "published").length;
+  const publishedCount = projects.filter(
+    (p) => p.status === "published",
+  ).length;
   const draftCount = projects.filter((p) => p.status === "draft").length;
-  const unpublishedCount = projects.filter((p) => p.status === "unpublished").length;
+  const unpublishedCount = projects.filter(
+    (p) => p.status === "unpublished",
+  ).length;
 
   return (
     <div className="stack">
@@ -321,10 +329,17 @@ export default function ProjectPortfolioPage() {
         <div>
           <span className="eyebrow">CONTENT MANAGEMENT &middot; PORTFOLIO</span>
           <h1>Showcase work that proves the platform approach.</h1>
-          <p>Curate client case studies, engineering writeups, and open-source infrastructure tools.</p>
+          <p>
+            Curate client case studies, engineering writeups, and open-source
+            infrastructure tools.
+          </p>
         </div>
         <div className="row wrap">
-          <button type="button" onClick={openCreateModal} className="btn primary">
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="btn primary"
+          >
             <Plus className="w-3.5 h-3.5" />
             <span>Add project</span>
           </button>
@@ -375,7 +390,7 @@ export default function ProjectPortfolioPage() {
                 key={st.id}
                 type="button"
                 className={`btn quiet small ${filter === st.id ? "active font-bold" : ""}`}
-                onClick={() => setFilter(st.id as any)}
+                onClick={() => setFilter(st.id as typeof filter)}
               >
                 {st.label}
               </button>
@@ -422,12 +437,16 @@ export default function ProjectPortfolioPage() {
               ) : filteredProjects.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
-                    No portfolio projects found. Click &ldquo;Add project&rdquo; to register your first engineering case study.
+                    No portfolio projects found. Click &ldquo;Add project&rdquo;
+                    to register your first engineering case study.
                   </td>
                 </tr>
               ) : (
                 filteredProjects.map((p) => (
-                  <tr key={p.id} className="hover:bg-surface-subtle/50 transition-colors">
+                  <tr
+                    key={p.id}
+                    className="hover:bg-surface-subtle/50 transition-colors"
+                  >
                     <td>
                       <strong>{p.title}</strong>
                       <small className="mono block text-muted">/{p.slug}</small>
@@ -438,8 +457,8 @@ export default function ProjectPortfolioPage() {
                           p.status === "published"
                             ? "green"
                             : p.status === "draft"
-                            ? "gold"
-                            : "blue"
+                              ? "gold"
+                              : "blue"
                         }`}
                       >
                         {p.status}
@@ -523,7 +542,9 @@ export default function ProjectPortfolioPage() {
         <div className="modal-backdrop">
           <div className="card modal-card p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto space-y-4">
             <div className="between">
-              <h2>{editingProject ? "Edit project" : "New portfolio project"}</h2>
+              <h2>
+                {editingProject ? "Edit project" : "New portfolio project"}
+              </h2>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
@@ -570,7 +591,9 @@ export default function ProjectPortfolioPage() {
               </div>
 
               <div>
-                <label className="small muted block mb-1">Summary (1-2 sentences)</label>
+                <label className="small muted block mb-1">
+                  Summary (1-2 sentences)
+                </label>
                 <textarea
                   className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
                   rows={2}
@@ -581,7 +604,9 @@ export default function ProjectPortfolioPage() {
               </div>
 
               <div>
-                <label className="small muted block mb-1">Full description / context</label>
+                <label className="small muted block mb-1">
+                  Full description / context
+                </label>
                 <textarea
                   className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
                   rows={4}
@@ -592,7 +617,9 @@ export default function ProjectPortfolioPage() {
               </div>
 
               <div>
-                <label className="small muted block mb-1">Tags (comma-separated)</label>
+                <label className="small muted block mb-1">
+                  Tags (comma-separated)
+                </label>
                 <input
                   type="text"
                   className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -604,7 +631,9 @@ export default function ProjectPortfolioPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="small muted block mb-1">Repository URL</label>
+                  <label className="small muted block mb-1">
+                    Repository URL
+                  </label>
                   <input
                     type="url"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -614,7 +643,9 @@ export default function ProjectPortfolioPage() {
                   />
                 </div>
                 <div>
-                  <label className="small muted block mb-1">Case study URL</label>
+                  <label className="small muted block mb-1">
+                    Case study URL
+                  </label>
                   <input
                     type="url"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -627,7 +658,9 @@ export default function ProjectPortfolioPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="small muted block mb-1">Display order</label>
+                  <label className="small muted block mb-1">
+                    Display order
+                  </label>
                   <input
                     type="number"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -659,14 +692,16 @@ export default function ProjectPortfolioPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
+                  disabled={
+                    createMutation.isPending || updateMutation.isPending
+                  }
                   className="btn primary"
                 >
                   {createMutation.isPending || updateMutation.isPending
                     ? "Saving..."
                     : editingProject
-                    ? "Save changes"
-                    : "Create draft project"}
+                      ? "Save changes"
+                      : "Create draft project"}
                 </button>
               </div>
             </form>
@@ -709,17 +744,21 @@ export default function ProjectPortfolioPage() {
               </button>
               <button
                 type="button"
-                disabled={publishMutation.isPending || unpublishMutation.isPending}
+                disabled={
+                  publishMutation.isPending || unpublishMutation.isPending
+                }
                 className={`btn ${
-                  visibilityModal.nextStatus === "published" ? "primary" : "destructive"
+                  visibilityModal.nextStatus === "published"
+                    ? "primary"
+                    : "destructive"
                 }`}
                 onClick={handleConfirmVisibility}
               >
                 {publishMutation.isPending || unpublishMutation.isPending
                   ? "Updating..."
                   : visibilityModal.nextStatus === "published"
-                  ? "Confirm publish"
-                  : "Confirm unpublish"}
+                    ? "Confirm publish"
+                    : "Confirm unpublish"}
               </button>
             </div>
           </div>
@@ -744,7 +783,9 @@ export default function ProjectPortfolioPage() {
               </button>
             </div>
 
-            <p className="text-base text-muted italic">&ldquo;{previewProject.summary}&rdquo;</p>
+            <p className="text-base text-muted italic">
+              &ldquo;{previewProject.summary}&rdquo;
+            </p>
 
             <div className="flex flex-wrap gap-1.5 py-2">
               {previewProject.tags.map((t, idx) => (

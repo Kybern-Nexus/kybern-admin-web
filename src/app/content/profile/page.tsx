@@ -121,24 +121,25 @@ export default function PublicProfilePage() {
 
   const profile = profileData || null;
 
-  // Sync form state when profile data arrives
-  React.useEffect(() => {
-    if (profile) {
-      setBio(profile.bio || "");
-      setAvatarUrl(profile.avatarUrl || "");
-      setPublicEmail(profile.publicEmail || "");
-      setPhone(profile.phone || "");
-      setWhatsappNumber(profile.whatsappNumber || "");
-      setLocation(profile.location || "");
-      setGithubUrl(profile.githubUrl || "");
-      setLinkedInUrl(profile.linkedInUrl || "");
-      setTwitterUrl(profile.twitterUrl || "");
-      setSkillsInput((profile.skills || []).join(", "));
-      setExperiences(profile.experiences || []);
-      setEducation(profile.education || []);
-      setCertifications(profile.certifications || []);
-    }
-  }, [profile]);
+  // Reset the editable draft only when a different server snapshot arrives.
+  const [loadedProfile, setLoadedProfile] =
+    React.useState<AdminContentProfile | null>(null);
+  if (profile && profile !== loadedProfile) {
+    setLoadedProfile(profile);
+    setBio(profile.bio || "");
+    setAvatarUrl(profile.avatarUrl || "");
+    setPublicEmail(profile.publicEmail || "");
+    setPhone(profile.phone || "");
+    setWhatsappNumber(profile.whatsappNumber || "");
+    setLocation(profile.location || "");
+    setGithubUrl(profile.githubUrl || "");
+    setLinkedInUrl(profile.linkedInUrl || "");
+    setTwitterUrl(profile.twitterUrl || "");
+    setSkillsInput((profile.skills || []).join(", "));
+    setExperiences(profile.experiences || []);
+    setEducation(profile.education || []);
+    setCertifications(profile.certifications || []);
+  }
 
   // Mutation
   const updateMutation = useMutation({
@@ -252,7 +253,9 @@ export default function PublicProfilePage() {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-6 h-6 animate-spin text-primary" />
-        <span className="mono text-xs text-muted">Loading public profile manifest...</span>
+        <span className="mono text-xs text-muted">
+          Loading public profile manifest...
+        </span>
       </div>
     );
   }
@@ -270,7 +273,10 @@ export default function PublicProfilePage() {
         <div>
           <span className="eyebrow">CONTENT MANAGEMENT &middot; PROFILE</span>
           <h1>Public platform biography & credentials.</h1>
-          <p>Maintain the verified profile narrative displayed across consulting and academy surfaces.</p>
+          <p>
+            Maintain the verified profile narrative displayed across consulting
+            and academy surfaces.
+          </p>
         </div>
         <div className="row wrap gap-3">
           <button
@@ -310,7 +316,8 @@ export default function PublicProfilePage() {
               </span>
             </div>
             <p className="small muted">
-              Core positioning paragraph describing engineering philosophy, delivery focus, and mission.
+              Core positioning paragraph describing engineering philosophy,
+              delivery focus, and mission.
             </p>
 
             <div>
@@ -325,7 +332,9 @@ export default function PublicProfilePage() {
             </div>
 
             <div>
-              <label className="small muted block mb-1">Primary core skills (comma-separated)</label>
+              <label className="small muted block mb-1">
+                Primary core skills (comma-separated)
+              </label>
               <input
                 type="text"
                 className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -339,10 +348,14 @@ export default function PublicProfilePage() {
           {/* Contact Details & Links */}
           <div className="card pad space-y-3">
             <h2>Public contact & links</h2>
-            <p className="small muted">Official coordinates for prospective clients and partners.</p>
+            <p className="small muted">
+              Official coordinates for prospective clients and partners.
+            </p>
 
             <div>
-              <label className="small muted block mb-1">Public inquiry email</label>
+              <label className="small muted block mb-1">
+                Public inquiry email
+              </label>
               <input
                 type="email"
                 className="w-full p-2 rounded-control border border-border-default bg-surface-field text-sm"
@@ -387,7 +400,9 @@ export default function PublicProfilePage() {
             </div>
 
             <div>
-              <label className="small muted block mb-1">GitHub organization</label>
+              <label className="small muted block mb-1">
+                GitHub organization
+              </label>
               <input
                 type="url"
                 className="w-full p-2 rounded-control border border-border-default bg-surface-field text-sm"
@@ -409,7 +424,9 @@ export default function PublicProfilePage() {
             </div>
 
             <div>
-              <label className="small muted block mb-1">X / Twitter handle</label>
+              <label className="small muted block mb-1">
+                X / Twitter handle
+              </label>
               <input
                 type="url"
                 className="w-full p-2 rounded-control border border-border-default bg-surface-field text-sm"
@@ -429,7 +446,12 @@ export default function PublicProfilePage() {
               <h2>Key experience</h2>
               <button
                 type="button"
-                onClick={() => setEntryModal({ category: "experiences", title: "Add experience" })}
+                onClick={() =>
+                  setEntryModal({
+                    category: "experiences",
+                    title: "Add experience",
+                  })
+                }
                 className="iconbtn text-primary"
                 title="Add experience record"
               >
@@ -452,7 +474,9 @@ export default function PublicProfilePage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setExperiences((prev) => prev.filter((_, i) => i !== idx))
+                          setExperiences((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
                         }
                         className="text-muted hover:text-red p-0.5"
                       >
@@ -461,7 +485,8 @@ export default function PublicProfilePage() {
                     </div>
                     <p className="text-xs text-muted">{exp.company}</p>
                     <span className="small muted block text-[10px]">
-                      {exp.startedOn} &ndash; {exp.isCurrent ? "Present" : exp.endedOn || "—"}
+                      {exp.startedOn} &ndash;{" "}
+                      {exp.isCurrent ? "Present" : exp.endedOn || "—"}
                     </span>
                   </div>
                 ))
@@ -475,7 +500,12 @@ export default function PublicProfilePage() {
               <h2>Education</h2>
               <button
                 type="button"
-                onClick={() => setEntryModal({ category: "education", title: "Add education" })}
+                onClick={() =>
+                  setEntryModal({
+                    category: "education",
+                    title: "Add education",
+                  })
+                }
                 className="iconbtn text-primary"
                 title="Add education record"
               >
@@ -498,7 +528,9 @@ export default function PublicProfilePage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setEducation((prev) => prev.filter((_, i) => i !== idx))
+                          setEducation((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
                         }
                         className="text-muted hover:text-red p-0.5"
                       >
@@ -522,7 +554,10 @@ export default function PublicProfilePage() {
               <button
                 type="button"
                 onClick={() =>
-                  setEntryModal({ category: "certifications", title: "Add certification" })
+                  setEntryModal({
+                    category: "certifications",
+                    title: "Add certification",
+                  })
                 }
                 className="iconbtn text-primary"
                 title="Add certification record"
@@ -546,7 +581,9 @@ export default function PublicProfilePage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setCertifications((prev) => prev.filter((_, i) => i !== idx))
+                          setCertifications((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
                         }
                         className="text-muted hover:text-red p-0.5"
                       >
@@ -580,9 +617,14 @@ export default function PublicProfilePage() {
             </div>
 
             {entryModal.category === "experiences" && (
-              <form onSubmit={handleAddExperience} className="space-y-3 text-sm">
+              <form
+                onSubmit={handleAddExperience}
+                className="space-y-3 text-sm"
+              >
                 <div>
-                  <label className="small muted block mb-1">Role / Title *</label>
+                  <label className="small muted block mb-1">
+                    Role / Title *
+                  </label>
                   <input
                     type="text"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -593,7 +635,9 @@ export default function PublicProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="small muted block mb-1">Company / Organization *</label>
+                  <label className="small muted block mb-1">
+                    Company / Organization *
+                  </label>
                   <input
                     type="text"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -646,7 +690,11 @@ export default function PublicProfilePage() {
                   />
                 </div>
                 <div className="between pt-2">
-                  <button type="button" className="btn" onClick={() => setEntryModal(null)}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setEntryModal(null)}
+                  >
                     Cancel
                   </button>
                   <button type="submit" className="btn primary">
@@ -659,7 +707,9 @@ export default function PublicProfilePage() {
             {entryModal.category === "education" && (
               <form onSubmit={handleAddEducation} className="space-y-3 text-sm">
                 <div>
-                  <label className="small muted block mb-1">Degree / Qualification *</label>
+                  <label className="small muted block mb-1">
+                    Degree / Qualification *
+                  </label>
                   <input
                     type="text"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -670,7 +720,9 @@ export default function PublicProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="small muted block mb-1">Institution *</label>
+                  <label className="small muted block mb-1">
+                    Institution *
+                  </label>
                   <input
                     type="text"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -701,7 +753,11 @@ export default function PublicProfilePage() {
                   </div>
                 </div>
                 <div className="between pt-2">
-                  <button type="button" className="btn" onClick={() => setEntryModal(null)}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setEntryModal(null)}
+                  >
                     Cancel
                   </button>
                   <button type="submit" className="btn primary">
@@ -712,9 +768,14 @@ export default function PublicProfilePage() {
             )}
 
             {entryModal.category === "certifications" && (
-              <form onSubmit={handleAddCertification} className="space-y-3 text-sm">
+              <form
+                onSubmit={handleAddCertification}
+                className="space-y-3 text-sm"
+              >
                 <div>
-                  <label className="small muted block mb-1">Certification name *</label>
+                  <label className="small muted block mb-1">
+                    Certification name *
+                  </label>
                   <input
                     type="text"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -725,7 +786,9 @@ export default function PublicProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="small muted block mb-1">Year issued *</label>
+                  <label className="small muted block mb-1">
+                    Year issued *
+                  </label>
                   <input
                     type="number"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
@@ -735,7 +798,11 @@ export default function PublicProfilePage() {
                   />
                 </div>
                 <div className="between pt-2">
-                  <button type="button" className="btn" onClick={() => setEntryModal(null)}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setEntryModal(null)}
+                  >
                     Cancel
                   </button>
                   <button type="submit" className="btn primary">
@@ -780,9 +847,15 @@ export default function PublicProfilePage() {
             </div>
 
             <div className="p-4 rounded-card bg-surface-subtle border border-border-default text-xs space-y-1 text-muted">
-              <div>Email: <b className="text-text-primary">{publicEmail || "—"}</b></div>
-              <div>Location: <b className="text-text-primary">{location || "—"}</b></div>
-              <div>GitHub: <b className="text-text-primary">{githubUrl || "—"}</b></div>
+              <div>
+                Email: <b className="text-text-primary">{publicEmail || "—"}</b>
+              </div>
+              <div>
+                Location: <b className="text-text-primary">{location || "—"}</b>
+              </div>
+              <div>
+                GitHub: <b className="text-text-primary">{githubUrl || "—"}</b>
+              </div>
             </div>
 
             <div className="flex justify-end pt-2">

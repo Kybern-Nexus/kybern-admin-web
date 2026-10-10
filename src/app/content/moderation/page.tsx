@@ -92,10 +92,10 @@ export default function CommentModerationPage() {
         variables.decision === "approve"
           ? "approved"
           : variables.decision === "reject"
-          ? "rejected"
-          : variables.decision === "hide"
-          ? "hidden"
-          : "restored";
+            ? "rejected"
+            : variables.decision === "hide"
+              ? "hidden"
+              : "restored";
       showToast(`Comment ${actionText} successfully.`);
     },
     onError: (err) => {
@@ -109,7 +109,7 @@ export default function CommentModerationPage() {
 
   const handleOpenModal = (
     comment: AdminBlogComment,
-    action: "approve" | "reject" | "hide" | "restore"
+    action: "approve" | "reject" | "hide" | "restore",
   ) => {
     setModalError(null);
     setReasonText("");
@@ -151,7 +151,9 @@ export default function CommentModerationPage() {
   });
 
   const pendingCount = comments.filter((c) => c.status === "pending").length;
-  const approvedCount = comments.filter((c) => c.status === "approved" && !c.hiddenAt).length;
+  const approvedCount = comments.filter(
+    (c) => c.status === "approved" && !c.hiddenAt,
+  ).length;
   const hiddenCount = comments.filter((c) => Boolean(c.hiddenAt)).length;
 
   return (
@@ -165,9 +167,14 @@ export default function CommentModerationPage() {
       {/* Page Header */}
       <div className="between wrap pagehead">
         <div>
-          <span className="eyebrow">CONTENT MANAGEMENT &middot; MODERATION</span>
+          <span className="eyebrow">
+            CONTENT MANAGEMENT &middot; MODERATION
+          </span>
           <h1>Reader comments & discussions.</h1>
-          <p>Review reader submissions, preserve respectful discourse, and maintain discussion evidence.</p>
+          <p>
+            Review reader submissions, preserve respectful discourse, and
+            maintain discussion evidence.
+          </p>
         </div>
         <div className="row wrap">
           <Link href="/content/blog" className="btn quiet">
@@ -220,11 +227,13 @@ export default function CommentModerationPage() {
               key={tab.id}
               type="button"
               className={`btn quiet small ${filter === tab.id ? "active font-bold" : ""}`}
-              onClick={() => setFilter(tab.id as any)}
+              onClick={() => setFilter(tab.id as typeof filter)}
             >
               <span>{tab.label}</span>
               {typeof tab.count === "number" && tab.count > 0 && (
-                <span className="pill gold small text-[10px] ml-1">{tab.count}</span>
+                <span className="pill gold small text-[10px] ml-1">
+                  {tab.count}
+                </span>
               )}
             </button>
           ))}
@@ -236,7 +245,9 @@ export default function CommentModerationPage() {
         {isLoading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
-            <span className="small text-muted">Loading moderation queue...</span>
+            <span className="small text-muted">
+              Loading moderation queue...
+            </span>
           </div>
         ) : filteredComments.length === 0 ? (
           <div className="py-12 text-center text-muted small">
@@ -259,8 +270,8 @@ export default function CommentModerationPage() {
                       c.status === "approved"
                         ? "green"
                         : c.status === "pending"
-                        ? "gold"
-                        : "red"
+                          ? "gold"
+                          : "red"
                     }`}
                   >
                     {c.status}
@@ -349,8 +360,8 @@ export default function CommentModerationPage() {
                 {reasonModal.action === "reject"
                   ? "Reject comment"
                   : reasonModal.action === "hide"
-                  ? "Hide comment"
-                  : "Restore comment"}
+                    ? "Hide comment"
+                    : "Restore comment"}
               </h2>
               <button
                 type="button"
@@ -372,8 +383,8 @@ export default function CommentModerationPage() {
               {reasonModal.action === "reject"
                 ? `Rejecting this comment will permanently exclude it from the public blog article.`
                 : reasonModal.action === "hide"
-                ? `Hiding this comment removes it from view while preserving an immutable moderation record.`
-                : `Restoring this comment will make it publicly visible again.`}
+                  ? `Hiding this comment removes it from view while preserving an immutable moderation record.`
+                  : `Restoring this comment will make it publicly visible again.`}
             </p>
 
             <form onSubmit={handleConfirmDecision} className="space-y-4">

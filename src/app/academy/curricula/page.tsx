@@ -39,17 +39,21 @@ export default function CurriculaReviewsPage() {
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
 
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string>("");
-  const [selectedCurriculum, setSelectedCurriculum] = React.useState<CurriculumVersion | null>(null);
+  const [courseChoice, setSelectedCourseId] = React.useState<string>("");
+  const [selectedCurriculum, setSelectedCurriculum] =
+    React.useState<CurriculumVersion | null>(null);
 
   // Review Form
-  const [decision, setDecision] = React.useState<"approved" | "changes_requested">("approved");
+  const [decision, setDecision] = React.useState<
+    "approved" | "changes_requested"
+  >("approved");
   const [feedback, setFeedback] = React.useState("");
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
   // Publish Modal
-  const [publishTarget, setPublishTarget] = React.useState<CurriculumVersion | null>(null);
+  const [publishTarget, setPublishTarget] =
+    React.useState<CurriculumVersion | null>(null);
 
   // Query: Academy Overview to get all courses
   const {
@@ -63,16 +67,14 @@ export default function CurriculaReviewsPage() {
 
   const courses = overviewData?.data?.courses || [];
 
-  // Auto-select first course if not selected
-  React.useEffect(() => {
-    if (!selectedCourseId && courses.length > 0) {
-      // Prioritize course with curriculaInReview > 0, otherwise first course
-      const courseWithReview = courses.find((c) => c.metrics.curriculaInReview > 0);
-      setSelectedCourseId(courseWithReview ? courseWithReview.course.id : courses[0].course.id);
-    }
-  }, [courses, selectedCourseId]);
+  const selectedCourseId = courses.some((c) => c.course.id === courseChoice)
+    ? courseChoice
+    : ((courses.find((c) => c.metrics.curriculaInReview > 0) ?? courses[0])
+        ?.course.id ?? "");
 
-  const activeCourseItem = courses.find((c) => c.course.id === selectedCourseId);
+  const activeCourseItem = courses.find(
+    (c) => c.course.id === selectedCourseId,
+  );
   const activeCourse = activeCourseItem?.course;
 
   // Query: Curricula versions for selected course
@@ -87,7 +89,9 @@ export default function CurriculaReviewsPage() {
   });
 
   const curriculaList: CurriculumVersion[] = curriculaData?.data || [];
-  const pendingCount = curriculaList.filter((c) => c.status === "in_review").length;
+  const pendingCount = curriculaList.filter(
+    (c) => c.status === "in_review",
+  ).length;
 
   // Query: Content of selected curriculum version for review/inspect
   const {
@@ -116,13 +120,15 @@ export default function CurriculaReviewsPage() {
       return reviewCurriculum(versionId, { decision, feedback });
     },
     onSuccess: (res, vars) => {
-      queryClient.invalidateQueries({ queryKey: ["curricula", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["curricula", selectedCourseId],
+      });
       queryClient.invalidateQueries({ queryKey: ["academy-overview"] });
       setSelectedCurriculum(null);
       setToastMessage(
         vars.decision === "approved"
           ? "Curriculum approved successfully."
-          : "Changes requested from curriculum author."
+          : "Changes requested from curriculum author.",
       );
       setTimeout(() => setToastMessage(null), 4000);
     },
@@ -147,10 +153,14 @@ export default function CurriculaReviewsPage() {
       return publishCourse(courseId, { curriculumVersionId: versionId });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["curricula", selectedCourseId] });
+      queryClient.invalidateQueries({
+        queryKey: ["curricula", selectedCourseId],
+      });
       queryClient.invalidateQueries({ queryKey: ["academy-overview"] });
       setPublishTarget(null);
-      setToastMessage("Course published successfully with the approved curriculum!");
+      setToastMessage(
+        "Course published successfully with the approved curriculum!",
+      );
       setTimeout(() => setToastMessage(null), 4000);
     },
     onError: (err) => {
@@ -168,7 +178,9 @@ export default function CurriculaReviewsPage() {
     setReviewError(null);
 
     if (decision === "changes_requested" && !feedback.trim()) {
-      setReviewError("Please add actionable feedback before requesting changes.");
+      setReviewError(
+        "Please add actionable feedback before requesting changes.",
+      );
       return;
     }
 
@@ -192,7 +204,7 @@ export default function CurriculaReviewsPage() {
 
   const totalInReviewAcrossAllCourses = courses.reduce(
     (sum, c) => sum + (c.metrics.curriculaInReview || 0),
-    0
+    0,
   );
 
   return (
@@ -209,12 +221,17 @@ export default function CurriculaReviewsPage() {
         <div>
           <span className="eyebrow">ACADEMY · QUALITY REVIEW</span>
           <h1>Shape the learning before it starts.</h1>
-          <p>Review submitted curriculum content, record a decision, then publish the approved version.</p>
+          <p>
+            Review submitted curriculum content, record a decision, then publish
+            the approved version.
+          </p>
         </div>
         {totalInReviewAcrossAllCourses > 0 && (
           <div className="badge gold">
             <Clock className="w-3.5 h-3.5" />
-            <span>{totalInReviewAcrossAllCourses} pending review platform-wide</span>
+            <span>
+              {totalInReviewAcrossAllCourses} pending review platform-wide
+            </span>
           </div>
         )}
       </div>
@@ -233,7 +250,9 @@ export default function CurriculaReviewsPage() {
                   <span>Loading courses...</span>
                 </div>
               ) : courses.length === 0 ? (
-                <p className="text-sm text-muted">No courses found in academy report.</p>
+                <p className="text-sm text-muted">
+                  No courses found in academy report.
+                </p>
               ) : (
                 <select
                   value={selectedCourseId}
@@ -242,7 +261,8 @@ export default function CurriculaReviewsPage() {
                 >
                   {courses.map((item) => (
                     <option key={item.course.id} value={item.course.id}>
-                      {item.course.code} — {item.course.name} ({item.metrics.curriculaInReview} in review)
+                      {item.course.code} — {item.course.name} (
+                      {item.metrics.curriculaInReview} in review)
                     </option>
                   ))}
                 </select>
@@ -259,8 +279,8 @@ export default function CurriculaReviewsPage() {
                     activeCourse.status === "published"
                       ? "green"
                       : activeCourse.status === "draft"
-                      ? "gold"
-                      : ""
+                        ? "gold"
+                        : ""
                   }`}
                 >
                   {activeCourse.status}
@@ -280,7 +300,9 @@ export default function CurriculaReviewsPage() {
         <div className="card">
           <div className="cardhead between">
             <h2>
-              {activeCourse ? `${activeCourse.name} Curriculum Versions` : "Curriculum Versions"}
+              {activeCourse
+                ? `${activeCourse.name} Curriculum Versions`
+                : "Curriculum Versions"}
             </h2>
             <span className="pill gold">{pendingCount} awaiting review</span>
           </div>
@@ -298,9 +320,12 @@ export default function CurriculaReviewsPage() {
           ) : curriculaList.length === 0 ? (
             <div className="p-12 text-center text-muted space-y-3">
               <Layers className="w-8 h-8 mx-auto text-muted/50" />
-              <p className="font-medium">No curriculum versions created yet for this course.</p>
+              <p className="font-medium">
+                No curriculum versions created yet for this course.
+              </p>
               <p className="text-xs">
-                Instructors can draft and submit curricula versions through the Academy instructor portal.
+                Instructors can draft and submit curricula versions through the
+                Academy instructor portal.
               </p>
             </div>
           ) : (
@@ -322,7 +347,9 @@ export default function CurriculaReviewsPage() {
                       <td>
                         <strong>Version {c.versionNumber}</strong>
                         {c.sourceVersionId && (
-                          <small className="muted block">Forked from previous version</small>
+                          <small className="muted block">
+                            Forked from previous version
+                          </small>
                         )}
                       </td>
                       <td>
@@ -331,10 +358,10 @@ export default function CurriculaReviewsPage() {
                             c.status === "approved"
                               ? "green"
                               : c.status === "in_review"
-                              ? "gold"
-                              : c.status === "changes_requested"
-                              ? "red"
-                              : ""
+                                ? "gold"
+                                : c.status === "changes_requested"
+                                  ? "red"
+                                  : ""
                           }`}
                         >
                           {c.status.replace("_", " ")}
@@ -342,22 +369,28 @@ export default function CurriculaReviewsPage() {
                       </td>
                       <td>
                         {c.submittedAt
-                          ? new Date(c.submittedAt).toLocaleDateString(undefined, {
-                              year: "numeric",
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
+                          ? new Date(c.submittedAt).toLocaleDateString(
+                              undefined,
+                              {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              },
+                            )
                           : "—"}
                       </td>
                       <td>
                         {c.approvedAt
-                          ? new Date(c.approvedAt).toLocaleDateString(undefined, {
-                              year: "numeric",
-                              month: "short",
-                              day: "numeric",
-                            })
+                          ? new Date(c.approvedAt).toLocaleDateString(
+                              undefined,
+                              {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                              },
+                            )
                           : "—"}
                       </td>
                       <td>
@@ -374,7 +407,11 @@ export default function CurriculaReviewsPage() {
                             className="btn quiet"
                             onClick={() => {
                               setSelectedCurriculum(c);
-                              setDecision(c.status === "in_review" ? "approved" : (c.status as any));
+                              setDecision(
+                                c.status === "changes_requested"
+                                  ? "changes_requested"
+                                  : "approved",
+                              );
                               setFeedback("");
                               setReviewError(null);
                             }}
@@ -383,15 +420,16 @@ export default function CurriculaReviewsPage() {
                             <span>Inspect & Review</span>
                           </button>
 
-                          {c.status === "approved" && activeCourse?.status === "draft" && (
-                            <button
-                              type="button"
-                              className="btn primary"
-                              onClick={() => setPublishTarget(c)}
-                            >
-                              <span>Publish Course</span>
-                            </button>
-                          )}
+                          {c.status === "approved" &&
+                            activeCourse?.status === "draft" && (
+                              <button
+                                type="button"
+                                className="btn primary"
+                                onClick={() => setPublishTarget(c)}
+                              >
+                                <span>Publish Course</span>
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -406,7 +444,8 @@ export default function CurriculaReviewsPage() {
         <div className="notice">
           <HelpCircle className="w-4 h-4 shrink-0 text-gold-text" />
           <span>
-            Review decisions are recorded against a curriculum version. Approval and course publication are separate actions.
+            Review decisions are recorded against a curriculum version. Approval
+            and course publication are separate actions.
           </span>
         </div>
       </div>
@@ -424,7 +463,8 @@ export default function CurriculaReviewsPage() {
             <div className="between">
               <div>
                 <h2>
-                  {activeCourse?.name || "Curriculum"} · Version {selectedCurriculum.versionNumber}
+                  {activeCourse?.name || "Curriculum"} · Version{" "}
+                  {selectedCurriculum.versionNumber}
                 </h2>
                 <div className="row mt-2 gap-3">
                   <span
@@ -432,10 +472,10 @@ export default function CurriculaReviewsPage() {
                       selectedCurriculum.status === "approved"
                         ? "green"
                         : selectedCurriculum.status === "in_review"
-                        ? "gold"
-                        : selectedCurriculum.status === "changes_requested"
-                        ? "red"
-                        : ""
+                          ? "gold"
+                          : selectedCurriculum.status === "changes_requested"
+                            ? "red"
+                            : ""
                     }`}
                   >
                     {selectedCurriculum.status.replace("_", " ")}
@@ -470,10 +510,16 @@ export default function CurriculaReviewsPage() {
                 <div className="p-4 rounded-lg bg-surface-subtle text-muted text-xs">
                   Could not load syllabus content for this version.
                 </div>
-              ) : !curriculumContent?.weeks || curriculumContent.weeks.length === 0 ? (
+              ) : !curriculumContent?.weeks ||
+                curriculumContent.weeks.length === 0 ? (
                 <div className="p-6 text-center text-muted border border-dashed border-border-default rounded-lg">
-                  <p className="text-sm font-medium">No weekly modules in this curriculum version yet.</p>
-                  <p className="text-xs mt-1">The instructor has not added weekly topics or learning materials.</p>
+                  <p className="text-sm font-medium">
+                    No weekly modules in this curriculum version yet.
+                  </p>
+                  <p className="text-xs mt-1">
+                    The instructor has not added weekly topics or learning
+                    materials.
+                  </p>
                 </div>
               ) : (
                 curriculumContent.weeks.map((week, i) => (
@@ -498,7 +544,9 @@ export default function CurriculaReviewsPage() {
 
                     <div className="mt-3 pl-8 text-xs text-muted space-y-3 border-t border-border-default/40 pt-2">
                       {week.summary && (
-                        <p className="text-ink/80 leading-relaxed">{week.summary}</p>
+                        <p className="text-ink/80 leading-relaxed">
+                          {week.summary}
+                        </p>
                       )}
 
                       {week.materials && week.materials.length > 0 ? (
@@ -515,7 +563,9 @@ export default function CurriculaReviewsPage() {
                                 <span className="pill quiet text-[10px] uppercase font-mono">
                                   {mat.kind}
                                 </span>
-                                <span className="font-medium text-ink">{mat.title}</span>
+                                <span className="font-medium text-ink">
+                                  {mat.title}
+                                </span>
                                 {mat.description && (
                                   <span className="text-muted text-[11px] truncate max-w-xs">
                                     — {mat.description}
@@ -537,7 +587,9 @@ export default function CurriculaReviewsPage() {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-[11px] italic text-muted">No materials listed for this week.</p>
+                        <p className="text-[11px] italic text-muted">
+                          No materials listed for this week.
+                        </p>
                       )}
                     </div>
                   </details>
@@ -546,13 +598,21 @@ export default function CurriculaReviewsPage() {
             </div>
 
             {/* Review Decision Form */}
-            <form onSubmit={handleSaveDecision} className="border-t border-border-default pt-4 space-y-4">
+            <form
+              onSubmit={handleSaveDecision}
+              className="border-t border-border-default pt-4 space-y-4"
+            >
               <label className="formfield">
                 Review Decision
                 <select
                   value={decision}
-                  onChange={(e) => setDecision(e.target.value as any)}
-                  disabled={selectedCurriculum.status === "approved" || reviewMutation.isPending}
+                  onChange={(e) =>
+                    setDecision(e.target.value as typeof decision)
+                  }
+                  disabled={
+                    selectedCurriculum.status === "approved" ||
+                    reviewMutation.isPending
+                  }
                 >
                   <option value="approved">Approve curriculum</option>
                   <option value="changes_requested">Request changes</option>
@@ -567,9 +627,15 @@ export default function CurriculaReviewsPage() {
                   placeholder="Give specific guidance tied to the weekly content."
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
-                  disabled={selectedCurriculum.status === "approved" || reviewMutation.isPending}
+                  disabled={
+                    selectedCurriculum.status === "approved" ||
+                    reviewMutation.isPending
+                  }
                 />
-                <small>Up to 500 characters. A clear explanation helps the instructor act on changes.</small>
+                <small>
+                  Up to 500 characters. A clear explanation helps the instructor
+                  act on changes.
+                </small>
               </label>
 
               {reviewError && (
@@ -602,7 +668,8 @@ export default function CurriculaReviewsPage() {
                       "Save review decision"
                     )}
                   </button>
-                ) : selectedCurriculum.status === "approved" && activeCourse?.status === "draft" ? (
+                ) : selectedCurriculum.status === "approved" &&
+                  activeCourse?.status === "draft" ? (
                   <button
                     type="button"
                     className="btn primary"
@@ -636,12 +703,14 @@ export default function CurriculaReviewsPage() {
             <div className="notice success">
               <Check className="w-4 h-4 shrink-0" />
               <span>
-                Version {publishTarget.versionNumber} is approved. Publication binds the course to this approved curriculum.
+                Version {publishTarget.versionNumber} is approved. Publication
+                binds the course to this approved curriculum.
               </span>
             </div>
 
             <p className="small muted leading-relaxed">
-              This makes the course ready for an open cohort’s catalogue. Opening cohort applications is a separate step.
+              This makes the course ready for an open cohort’s catalogue.
+              Opening cohort applications is a separate step.
             </p>
 
             <div className="flex justify-end gap-3 pt-3">
