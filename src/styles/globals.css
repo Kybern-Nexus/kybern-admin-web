@@ -274,3 +274,12 @@ main.auth-frame { min-height:calc(100dvh - 88px); display:grid; grid-template-co
     width: 100%;
   }
 }
+
+/* Account profile editor: shared semantic styling. */
+.profile-input { width:100%; min-height:44px; border:1px solid var(--color-border-default); border-radius:8px; padding:10px 12px; color:var(--color-text-primary); background:var(--color-surface-canvas); transition:border-color 150ms; }
+.profile-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 16px; border:1px solid var(--color-border-default); border-radius:8px; background:var(--color-surface-raised); color:var(--color-text-primary); font-size:13px; font-weight:600; transition:background 150ms; cursor:pointer; }
+.profile-button:hover:not(:disabled) { background:var(--color-surface-subtle); }
+.profile-button-primary { background:var(--color-action-primary); color:var(--color-action-primary-foreground); border-color:var(--color-action-primary); }
+.profile-button-primary:hover:not(:disabled) { background:var(--color-action-primary-hover); }
+.profile-input:focus-visible,.profile-button:focus-visible { outline:2px solid var(--color-focus-ring); outline-offset:3px; }
+.profile-button:disabled,.profile-input:disabled { opacity:.55; cursor:not-allowed; }

@@ -1460,6 +1460,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller’s basic account profile
+         * @description Active regular sessions only. Application-only sessions and required first-login password changes cannot access this profile. No email, role, application, or graduation records are changed. An absent profile has empty names and version zero.
+         */
+        get: operations["getAccountProfile"];
+        /**
+         * Replace the caller’s basic account profile
+         * @description Active regular sessions only. Application-only sessions and required first-login password changes cannot access this profile. No email, role, application, or graduation records are changed. An absent profile has empty names and version zero.
+         */
+        put: operations["replaceAccountProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/me": {
         parameters: {
             query?: never;
@@ -5300,6 +5324,23 @@ export interface components {
         BrowserCSRFToken: string;
         /** Format: password */
         Password: string;
+        AccountProfile: {
+            firstName: string;
+            lastName: string;
+            displayName: string;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        ReplaceAccountProfileRequest: {
+            firstName: string;
+            lastName: string;
+            displayName: string;
+            expectedVersion: number;
+        };
+        AccountProfileSuccess: {
+            data: components["schemas"]["AccountProfile"];
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -8610,6 +8651,97 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationRequired"];
             403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    getAccountProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Caller-owned account profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountProfileSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            /** @description Account or browser mutation policy denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Expected profile version differs from the saved version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    replaceAccountProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceAccountProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Caller-owned account profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountProfileSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            /** @description Account or browser mutation policy denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Expected profile version differs from the saved version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["IdentityUnavailable"];
         };

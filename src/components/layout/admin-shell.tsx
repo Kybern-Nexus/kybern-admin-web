@@ -1,4 +1,5 @@
 "use client";
+import { AccountName } from "@/components/account/account-name";
 
 import { NotificationBell } from "./notification-bell";
 import * as React from "react";
@@ -457,7 +458,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {user?.email.slice(0, 2).toUpperCase() || "KY"}
             </span>
             <div className="grow min-w-0">
-              <b className="text-xs truncate block">{user?.email}</b>
+              <b className="text-xs truncate block">
+                <AccountName fallback={user?.email ?? ""} />
+              </b>
               <p className="muted text-[10px]">Profile & settings</p>
             </div>
             <ChevronRight className="w-4 h-4" />
