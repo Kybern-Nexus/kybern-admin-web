@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   acceptInvitation,
+  acceptStaffInvitation,
   changeFirstLoginPassword,
   confirmRecovery,
   requestRecovery,
@@ -12,7 +13,7 @@ import {
 import { isKybernApiError } from "@/lib/errors";
 import { AuthFrame, PasswordField } from "./auth-frame";
 
-type Flow = RecoveryKind | "invitation" | "first-login";
+type Flow = RecoveryKind | "invitation" | "staff-invitation" | "first-login";
 export function AccountFlow({
   kind,
   request = false,
@@ -21,6 +22,7 @@ export function AccountFlow({
   request?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const isInvitation = kind === "invitation" || kind === "staff-invitation";
   const token = useRef("");
   const loaded = useRef(false);
   const [ready, setReady] = useState(request || kind === "first-login");
@@ -50,6 +52,7 @@ export function AccountFlow({
     setup: "Create your first password.",
     verification: "Confirm your email.",
     invitation: "You’re invited to Kybern.",
+    "staff-invitation": "Join the Kybern team.",
     "first-login": "One last account setup step.",
   };
   const requestTitle =
@@ -88,6 +91,8 @@ export function AccountFlow({
     setBusy(true);
     try {
       if (request) await requestRecovery(kind as RecoveryKind, email.trim());
+      else if (kind === "staff-invitation")
+        await acceptStaffInvitation({ token: token.current, password });
       else if (kind === "invitation")
         await acceptInvitation({ token: token.current, password });
       else if (kind === "first-login")
@@ -133,11 +138,12 @@ export function AccountFlow({
   }
   return (
     <AuthFrame
+      staff={kind === "staff-invitation"}
       title={
         success
           ? request
             ? "Check your inbox."
-            : kind === "invitation"
+            : isInvitation
               ? "Invitation accepted."
               : kind === "verification"
                 ? "Email verified."
@@ -152,7 +158,7 @@ export function AccountFlow({
         success
           ? request
             ? "If your account is eligible, you’ll receive an email with the next step."
-            : kind === "invitation"
+            : isInvitation
               ? "Sign in with your initial password to complete the required password change."
               : kind === "first-login" || kind === "reset"
                 ? "All sessions have ended. Sign in again with your new password."
@@ -163,7 +169,7 @@ export function AccountFlow({
               ? kind === "setup"
                 ? "Request a first-password link for an existing account with a verified email address."
                 : "Enter your email address to request a private link."
-              : kind === "invitation"
+              : isInvitation
                 ? "Set an initial password. You’ll replace it during your first sign-in."
                 : kind === "first-login"
                   ? "Replace the initial password you used to sign in. This ends all existing sessions."
@@ -179,7 +185,9 @@ export function AccountFlow({
           <p role="status" className="small muted">
             {request
               ? `Check the inbox and spam folder for ${email}.`
-              : "Your request is complete."}
+              : kind === "staff-invitation"
+                ? "Your staff relationship is active. Application access is granted separately by an administrator."
+                : "Your request is complete."}
           </p>
           <Link className="btn primary" href="/login?reauth=1">
             Continue to sign in
@@ -198,7 +206,7 @@ export function AccountFlow({
         </div>
       ) : invalid ? (
         <div className="stack">
-          {kind === "invitation" ? (
+          {isInvitation ? (
             <p className="small muted">
               Ask the administrator who invited you to issue a new invitation if
               needed.
@@ -245,9 +253,7 @@ export function AccountFlow({
                   />
                 )}
                 <PasswordField
-                  label={
-                    kind === "invitation" ? "Initial password" : "New password"
-                  }
+                  label={isInvitation ? "Initial password" : "New password"}
                   value={password}
                   onChange={setPassword}
                   disabled={busy}
@@ -271,7 +277,7 @@ export function AccountFlow({
                 ? "Send link"
                 : kind === "verification"
                   ? "Verify email"
-                  : kind === "invitation"
+                  : isInvitation
                     ? "Accept invitation"
                     : "Save password"}
           </button>

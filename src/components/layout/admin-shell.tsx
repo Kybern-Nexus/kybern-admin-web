@@ -265,6 +265,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isAuthPage =
     pathname.startsWith("/login") ||
     pathname.startsWith("/accept-invitation") ||
+    pathname.startsWith("/accept-staff-invitation") ||
     pathname.startsWith("/first-login-password") ||
     [
       "/forgot-password",

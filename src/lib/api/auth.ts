@@ -192,3 +192,13 @@ export async function confirmRecovery(
   });
   if (kind === "reset") clearCsrfToken();
 }
+
+/** Staff acceptance activates the Workforce relationship; it grants no app access. */
+export async function acceptStaffInvitation(
+  body: components["schemas"]["WorkforceAcceptInvitationRequest"],
+) {
+  const result = await apiClient<
+    components["schemas"]["WorkforceAcceptedInvitationSuccess"]
+  >("/v1/workforce/invitations/accept", { method: "POST", body });
+  return result.data;
+}
