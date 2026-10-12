@@ -465,7 +465,8 @@ export default function StaffInvitationsPage() {
                         aria-hidden="true"
                       />
                       New users set an initial password and replace it at first
-                      sign-in. Existing users confirm their current password.
+                      sign-in. Existing users confirm their current password to
+                      add a role.
                     </li>
                   </ul>
                 </div>
