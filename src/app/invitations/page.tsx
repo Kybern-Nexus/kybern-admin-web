@@ -317,7 +317,7 @@ export default function StaffInvitationsPage() {
                   <p className="text-xs font-semibold text-text-primary">What the recipient should expect</p>
                   <ul className="mt-2 space-y-1.5 text-xs leading-5 text-text-secondary">
                     <li className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-success" aria-hidden="true" />A private invitation link that works once and expires in 7 days.</li>
-                    <li className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-success" aria-hidden="true" />A secure first password setup, followed by a required change at first sign-in.</li>
+                    <li className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-success" aria-hidden="true" />New users set an initial password and replace it at first sign-in. Existing users confirm their current password to add a role.</li>
                   </ul>
                 </div>
               </div>
