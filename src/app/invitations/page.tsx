@@ -66,7 +66,7 @@ function describeIssueError(error: unknown, target: InvitationTarget) {
     return `You don’t have permission to invite a ${target === "instructor" ? "Kybern Academy instructor" : "platform administrator"}.`;
   }
   if (error.status === 409) {
-    return "An account or active invitation already exists for this email address.";
+    return "This account already has the selected role, an unexpired invitation for that role, or is unavailable for invitations.";
   }
   if (error.status === 429) {
     return "Too many invitations were requested. Wait a moment, then try again.";
