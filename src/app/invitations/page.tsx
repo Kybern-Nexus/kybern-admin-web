@@ -87,6 +87,7 @@ function describeIssueError(error: unknown, target: InvitationTarget) {
 }
 
 export default function StaffInvitationsPage() {
+  const queryClient = useQueryClient();
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [email, setEmail] = React.useState("");
@@ -166,8 +167,10 @@ export default function StaffInvitationsPage() {
         ...previous,
       ]);
       setLastIssued(invitation);
-      void queryClient.invalidateQueries({queryKey:["workforce"]});
-      void queryClient.invalidateQueries({queryKey:["admin","instructors"]});
+      void queryClient.invalidateQueries({ queryKey: ["workforce"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "instructors"],
+      });
       setEmail("");
       emailInput.current?.focus();
     } catch (error) {
