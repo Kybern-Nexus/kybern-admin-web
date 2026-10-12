@@ -10,6 +10,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AccountFlow } from "./account-flow";
 import { acceptStaffInvitation, acceptInvitation } from "@/lib/api/auth";
+import { KybernApiError } from "@/lib/errors";
 
 vi.mock("@/providers/theme-provider", () => ({
   useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }),
@@ -25,14 +26,14 @@ vi.mock("@/lib/api/auth", () => ({
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ logout: vi.fn() }) }));
 const token = "a".repeat(43);
 const password = "staff initial password example";
-function mount() {
+function mount(kind: "staff-invitation" | "invitation" = "staff-invitation") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <AccountFlow kind="staff-invitation" />
+        <AccountFlow kind={kind} />
       </QueryClientProvider>
     </StrictMode>,
   );
@@ -54,6 +55,38 @@ beforeEach(() => {
   );
 });
 afterEach(cleanup);
+describe("existing account role invitations", () => {
+  it("uses the current password and keeps the link available after a rejected password", async () => {
+    vi.mocked(acceptInvitation).mockRejectedValueOnce(
+      new KybernApiError({
+        status: 400,
+        code: "INVALID_INVITATION",
+        message: "Invalid invitation",
+      }),
+    );
+    mount("invitation");
+    fireEvent.click(
+      await screen.findByLabelText("I already have a Kybern account"),
+    );
+    expect(screen.queryByLabelText(/^Confirm/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Current password/), {
+      target: { value: "current-pass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Check your current password/,
+    );
+    expect(acceptInvitation).toHaveBeenCalledWith({
+      token,
+      currentPassword: "current-pass",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(
+      await screen.findByText(/Your additional role is ready/),
+    ).toBeInTheDocument();
+    expect(acceptInvitation).toHaveBeenCalledTimes(2);
+  });
+});
 describe("staff invitation acceptance", () => {
   it("scrubs the link and accepts through Workforce without claiming admin access", async () => {
     mount();
