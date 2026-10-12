@@ -3302,6 +3302,8 @@ export interface components {
         WorkforceApplicationAccessStatus: "active" | "revoked";
         /** @description Minimal Identity details available only on authorized administrative Workforce reads. Empty names mean the account profile has not been completed. Roles list currently assigned, unrevoked, unexpired application roles; they do not imply staff eligibility. */
         WorkforceDirectoryIdentity: {
+            /** @description Account is active and required first-login setup is complete. Module-specific authorization still applies. */
+            accessReady: boolean;
             /** Format: email */
             email: string;
             firstName: string;
@@ -4655,6 +4657,7 @@ export interface components {
         };
         CreateCourseRequest: {
             leadInstructorUserId: components["schemas"]["UUID"];
+            /** @description Lowercase letters and digits separated by single hyphens; start with a letter. Example ce-01-26. */
             code: string;
             name: string;
             description: string;
@@ -5467,6 +5470,11 @@ export interface components {
             newPassword: components["schemas"]["Password"];
         };
         IssueInvitationRequest: {
+            /**
+             * @description Creates a pending staff record automatically. Acceptance activates it. Existing staff keep their current relationship.
+             * @default employee
+             */
+            relationship: components["schemas"]["WorkforceRelationship"];
             /** Format: email */
             email: string;
             /** @enum {string} */

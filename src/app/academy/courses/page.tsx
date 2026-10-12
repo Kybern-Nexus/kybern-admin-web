@@ -15,7 +15,10 @@ import {
   type Course,
   type CreateCourseRequest,
 } from "@/lib/api/academy";
-import { listWorkforceMembers } from "@/lib/api/workforce";
+import {
+  listWorkforceMembers,
+  type WorkforceMember,
+} from "@/lib/api/workforce";
 import { isKybernApiError } from "@/lib/errors";
 import {
   BookOpen,
@@ -119,7 +122,19 @@ export default function CoursesManagementPage() {
 
   const cohorts = cohortsData || [];
   const draftCohorts = cohorts.filter((c) => c.status === "draft");
-  const workforce = workforceData || [];
+  const workforce = (workforceData || []).filter(
+    (member) =>
+      member.status === "active" &&
+      member.identity?.accessReady &&
+      member.identity.roles.some((role) => role.key === "academy.instructor"),
+  );
+  const instructorName = (member: WorkforceMember) =>
+    member.identity?.displayName ||
+    [member.identity?.firstName, member.identity?.lastName]
+      .filter(Boolean)
+      .join(" ") ||
+    member.identity?.email ||
+    "Profile unavailable";
 
   // Transform report courses into DisplayCourses
   const courses: DisplayCourse[] = (reportData?.courses || []).map((rc) => ({
@@ -159,7 +174,13 @@ export default function CoursesManagementPage() {
     },
     onError: (err) => {
       setModalError(
-        isKybernApiError(err) ? err.message : "Failed to create course.",
+        isKybernApiError(err)
+          ? err.status === 400
+            ? "Check the course code, tuition and instructor. The code must be lowercase with single hyphens, and the instructor must have completed account setup."
+            : err.status === 409
+              ? "The course code already exists in this cohort, or the cohort is no longer a draft. Refresh and choose a unique code."
+              : err.message
+          : "We couldn’t create the course. Check your connection and try again.",
       );
     },
   });
@@ -186,13 +207,54 @@ export default function CoursesManagementPage() {
       return;
     }
 
+    const normalizedCode = courseCode
+      .trim()
+      .replace(/[‐‑‒–—−]/g, "-")
+      .toLowerCase();
+    if (
+      !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(normalizedCode) ||
+      normalizedCode.length > 64
+    ) {
+      setModalError(
+        "Course code: start with a letter and use lowercase letters, numbers and single hyphens. For example, ce-01-26.",
+      );
+      return;
+    }
+    if (!courseName.trim() || courseName.trim().length > 160) {
+      setModalError("Course name must contain 1–160 characters.");
+      return;
+    }
+    if (courseDescription.trim().length > 4000) {
+      setModalError("Description must be at most 4,000 characters.");
+      return;
+    }
+    const tuitionMinor = Math.round(Number(tuitionAmount) * 100);
+    if (
+      !Number.isFinite(Number(tuitionAmount)) ||
+      !Number.isSafeInteger(tuitionMinor) ||
+      tuitionMinor <= 0
+    ) {
+      setModalError(
+        "Tuition must be a positive amount in naira, with no more than two decimal places.",
+      );
+      return;
+    }
+    if (
+      !workforce.some((member) => member.identityUserId === leadInstructorId)
+    ) {
+      setModalError(
+        "Select an active instructor who has completed first-login account setup.",
+      );
+      return;
+    }
+    setCourseCode(normalizedCode);
     createMutation.mutate({
       cohortId: targetCohortId,
       data: {
-        code: courseCode.trim().toUpperCase(),
+        code: normalizedCode,
         name: courseName.trim(),
         description: courseDescription.trim(),
-        tuitionAmountMinor: Math.round(Number(tuitionAmount) * 100),
+        tuitionAmountMinor: tuitionMinor,
         leadInstructorUserId: leadInstructorId.trim(),
       },
     });
@@ -378,11 +440,9 @@ export default function CoursesManagementPage() {
                   className="between p-3 rounded-control border border-border-default bg-surface-subtle"
                 >
                   <div>
-                    <b className="text-xs block">
-                      Staff Member &middot; {m.relationship}
-                    </b>
+                    <b className="text-xs block">{instructorName(m)}</b>
                     <span className="mono text-xs text-muted">
-                      ID: {m.identityUserId}
+                      {m.identity?.email} · {m.relationship}
                     </span>
                   </div>
                   <span className="pill green small text-[10px]">
@@ -634,8 +694,22 @@ export default function CoursesManagementPage() {
                     placeholder="e.g. CDE-26-01"
                     value={courseCode}
                     onChange={(e) => setCourseCode(e.target.value)}
+                    onBlur={() =>
+                      setCourseCode(
+                        courseCode
+                          .trim()
+                          .replace(/[‐‑‒–—−]/g, "-")
+                          .toLowerCase(),
+                      )
+                    }
+                    maxLength={64}
+                    aria-describedby="course-code-hint"
                     required
                   />
+                  <p id="course-code-hint" className="small muted mt-1">
+                    Saved in lowercase, for example ce-01-26. Letters, numbers
+                    and single hyphens only.
+                  </p>
                 </div>
                 <div>
                   <label className="small muted block mb-1">
@@ -643,8 +717,8 @@ export default function CoursesManagementPage() {
                   </label>
                   <input
                     type="number"
-                    min="1000"
-                    step="1000"
+                    min="0.01"
+                    step="0.01"
                     className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
                     placeholder="e.g. 350000"
                     value={tuitionAmount}
@@ -667,8 +741,11 @@ export default function CoursesManagementPage() {
                   <option value="">— Select lead instructor —</option>
                   {(workforce || []).map((m) => (
                     <option key={m.id} value={m.identityUserId}>
-                      Staff ({m.relationship}) &middot; ID{" "}
-                      {m.identityUserId.slice(0, 8)}
+                      {instructorName(m)}
+                      {m.identity?.email &&
+                      instructorName(m) !== m.identity.email
+                        ? ` · ${m.identity.email}`
+                        : ""}
                     </option>
                   ))}
                 </select>
