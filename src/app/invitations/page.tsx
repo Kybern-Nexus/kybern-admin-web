@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
@@ -165,6 +166,8 @@ export default function StaffInvitationsPage() {
         ...previous,
       ]);
       setLastIssued(invitation);
+      void queryClient.invalidateQueries({queryKey:["workforce"]});
+      void queryClient.invalidateQueries({queryKey:["admin","instructors"]});
       setEmail("");
       emailInput.current?.focus();
     } catch (error) {

@@ -5470,11 +5470,8 @@ export interface components {
             newPassword: components["schemas"]["Password"];
         };
         IssueInvitationRequest: {
-            /**
-             * @description Creates a pending staff record automatically. Acceptance activates it. Existing staff keep their current relationship.
-             * @default employee
-             */
-            relationship: components["schemas"]["WorkforceRelationship"];
+            /** @description Creates a pending staff record automatically. Acceptance activates it. Existing staff keep their current relationship. Omitted values use employee for backward compatibility. */
+            relationship?: components["schemas"]["WorkforceRelationship"];
             /** Format: email */
             email: string;
             /** @enum {string} */
