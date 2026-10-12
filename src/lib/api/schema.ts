@@ -5459,10 +5459,13 @@ export interface components {
             /** @enum {string} */
             target: "administrator" | "instructor";
         };
+        /** @description Pending users create a password once. Active users authenticate with their current password to add a role without changing credentials. Complete first-login password replacement before accepting another role. */
         AcceptInvitationRequest: {
             token: components["schemas"]["OpaqueSecret"];
-            password: components["schemas"]["Password"];
-        };
+            password?: components["schemas"]["Password"];
+            /** Format: password */
+            currentPassword?: string;
+        } & (unknown | unknown);
         RevokeInvitationRequest: {
             reason: string;
         };
@@ -5498,8 +5501,8 @@ export interface components {
         };
         AcceptedInvitationData: {
             user: components["schemas"]["User"];
-            /** @constant */
-            mustChangePassword: true;
+            /** @description True only when accepting the first role creates an initial credential. Existing-account acceptance preserves the permanent credential and returns false. */
+            mustChangePassword: boolean;
         };
         AcceptedData: {
             /** @constant */
@@ -9072,7 +9075,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The invited identity and temporary credential are active. */
+            /** @description The invited role is active. New accounts require first-login password replacement; existing accounts retain their credentials. */
             200: {
                 headers: {
                     [name: string]: unknown;

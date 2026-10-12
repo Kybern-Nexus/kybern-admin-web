@@ -31,6 +31,7 @@ export function AccountFlow({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [existingAccount, setExistingAccount] = useState(false);
   const [current, setCurrent] = useState("");
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -75,11 +76,17 @@ export function AccountFlow({
     setError("");
     if (!request && kind !== "verification") {
       const length = Array.from(password).length;
-      if (length < 15 || length > 1024) {
+      if (
+        length < (existingAccount && kind === "invitation" ? 1 : 15) ||
+        length > (existingAccount ? 4096 : 1024)
+      ) {
         setError("Use between 15 and 1,024 characters for your new password.");
         return;
       }
-      if (password !== confirmation) {
+      if (
+        !(existingAccount && kind === "invitation") &&
+        password !== confirmation
+      ) {
         setError(
           "The passwords don’t match. Enter the same password in both fields.",
         );
@@ -96,7 +103,11 @@ export function AccountFlow({
       else if (kind === "staff-invitation")
         await acceptStaffInvitation({ token: token.current, password });
       else if (kind === "invitation")
-        await acceptInvitation({ token: token.current, password });
+        await acceptInvitation(
+          existingAccount
+            ? { token: token.current, currentPassword: password }
+            : { token: token.current, password },
+        );
       else if (kind === "first-login")
         await changeFirstLoginPassword({
           currentPassword: current,
@@ -118,6 +129,15 @@ export function AccountFlow({
     } catch (err) {
       if (isKybernApiError(err) && err.status === 429)
         setError("Too many attempts. Wait a little before trying again.");
+      else if (
+        kind === "invitation" &&
+        existingAccount &&
+        isKybernApiError(err) &&
+        err.status === 400
+      )
+        setError(
+          "Check your current password and invitation. If your first-login password change is still required, sign in and complete it before accepting this role.",
+        );
       else if (
         !request &&
         kind !== "first-login" &&
@@ -164,7 +184,9 @@ export function AccountFlow({
           ? request
             ? "If your account is eligible, you’ll receive an email with the next step."
             : isInvitation
-              ? "Sign in with your initial password to complete the required password change."
+              ? existingAccount
+                ? "Your additional role is ready. Sign in with your existing password."
+                : "Sign in with your initial password to complete the required password change."
               : kind === "first-login" || kind === "reset"
                 ? "All sessions have ended. Sign in again with your new password."
                 : "You can now continue to sign in."
@@ -175,7 +197,9 @@ export function AccountFlow({
                 ? "Request a first-password link for an existing account with a verified email address."
                 : "Enter your email address to request a private link."
               : isInvitation
-                ? "Set an initial password. You’ll replace it during your first sign-in."
+                ? kind === "invitation"
+                  ? "New to Kybern? Set your initial password. Already have an account? Confirm your current password to add this role. Complete any required first-login password change first."
+                  : "Set an initial password. You’ll replace it during your first sign-in."
                 : kind === "first-login"
                   ? "Replace the initial password you used to sign in. This ends all existing sessions."
                   : kind === "verification"
@@ -248,6 +272,22 @@ export function AccountFlow({
           ) : (
             kind !== "verification" && (
               <>
+                {kind === "invitation" && (
+                  <label className="flex items-center gap-3 mb-5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={existingAccount}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setExistingAccount(e.target.checked);
+                        setPassword("");
+                        setConfirmation("");
+                        setError("");
+                      }}
+                    />
+                    I already have a Kybern account
+                  </label>
+                )}
                 {kind === "first-login" && (
                   <PasswordField
                     label="Current password"
@@ -258,20 +298,31 @@ export function AccountFlow({
                   />
                 )}
                 <PasswordField
-                  label={isInvitation ? "Initial password" : "New password"}
+                  label={
+                    existingAccount && kind === "invitation"
+                      ? "Current password"
+                      : isInvitation
+                        ? "Initial password"
+                        : "New password"
+                  }
+                  current={existingAccount && kind === "invitation"}
                   value={password}
                   onChange={setPassword}
                   disabled={busy}
                 />
                 <p className="small muted mb-5">
-                  Use 15–1,024 characters. A memorable phrase works well.
+                  {existingAccount && kind === "invitation"
+                    ? "Your password and existing roles will be preserved."
+                    : "Use 15–1,024 characters. A memorable phrase works well."}
                 </p>
-                <PasswordField
-                  label="Confirm password"
-                  value={confirmation}
-                  onChange={setConfirmation}
-                  disabled={busy}
-                />
+                {!(existingAccount && kind === "invitation") && (
+                  <PasswordField
+                    label="Confirm password"
+                    value={confirmation}
+                    onChange={setConfirmation}
+                    disabled={busy}
+                  />
+                )}
               </>
             )
           )}
