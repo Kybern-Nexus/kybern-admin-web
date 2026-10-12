@@ -1,11 +1,11 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import {
-  ShieldCheck,
   Users,
   GraduationCap,
   BarChart3,
@@ -33,17 +33,7 @@ export function AdminHeader() {
         {/* Brand */}
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-control bg-action-primary text-action-primary-foreground font-bold text-base shadow-xs group-hover:bg-action-primary-hover transition-colors">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base font-bold tracking-tight text-text-primary">
-                Kybern Admin
-              </span>
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-action-primary">
-                Platform Operations
-              </span>
-            </div>
+            <BrandLogo />
           </Link>
 
           {/* Navigation */}
@@ -89,7 +79,12 @@ export function AdminHeader() {
                   Signed-in account
                 </span>
               </div>
-              <Link href="/login?reauth=1" className="text-xs font-semibold text-action-primary">Switch account</Link>
+              <Link
+                href="/login?reauth=1"
+                className="text-xs font-semibold text-action-primary"
+              >
+                Switch account
+              </Link>
               <button
                 type="button"
                 onClick={() => logout()}

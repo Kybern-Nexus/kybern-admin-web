@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
 import {
@@ -29,11 +30,7 @@ export function AuthFrame({
     <div className="auth-layout">
       <header className="auth-header">
         <Link href="/login" className="brand">
-          <span className="brandmark">k</span>
-          <span>
-            <b>kybern</b>
-            <small>{staff ? "STAFF ONBOARDING" : "ADMIN WORKSPACE"}</small>
-          </span>
+          <BrandLogo />
         </Link>
         <button
           className="iconbtn"

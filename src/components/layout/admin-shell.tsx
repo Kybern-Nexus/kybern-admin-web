@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
 import { X } from "lucide-react";
 import { AccountName } from "@/components/account/account-name";
@@ -387,11 +388,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       >
         {/* Brand */}
         <Link href="/" className="brand" onClick={() => setMobileOpen(false)}>
-          <span className="brandmark">k</span>
-          <span>
-            <b>kybern</b>
-            <small>ADMIN WORKSPACE</small>
-          </span>
+          <BrandLogo />
         </Link>
 
         <button
