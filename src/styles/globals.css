@@ -541,3 +541,6 @@ main.auth-frame {
     margin: 12vh 16px;
   }
 }
+
+/* Imported preview form rules are unlayered; keep icon space explicit here. */
+.workforce-directory-control { padding-inline: 40px; }

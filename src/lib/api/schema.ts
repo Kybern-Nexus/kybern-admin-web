@@ -3300,6 +3300,18 @@ export interface components {
         WorkforceArmMembershipStatus: "active" | "ended";
         /** @enum {string} */
         WorkforceApplicationAccessStatus: "active" | "revoked";
+        /** @description Minimal Identity details available only on authorized administrative Workforce reads. Empty names mean the account profile has not been completed. Roles list currently assigned, unrevoked, unexpired application roles; they do not imply staff eligibility. */
+        WorkforceDirectoryIdentity: {
+            /** Format: email */
+            email: string;
+            firstName: string;
+            lastName: string;
+            displayName: string;
+            roles: {
+                key: string;
+                name: string;
+            }[];
+        };
         /**
          * @example {
          *       "id": "61000000-0000-4000-8000-000000000001",
@@ -3316,6 +3328,7 @@ export interface components {
          *     }
          */
         WorkforceMember: {
+            identity?: components["schemas"]["WorkforceDirectoryIdentity"];
             id: components["schemas"]["UUID"];
             identityUserId: components["schemas"]["UUID"];
             relationship: components["schemas"]["WorkforceRelationship"];
