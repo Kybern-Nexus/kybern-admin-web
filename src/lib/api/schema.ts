@@ -444,6 +444,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/academy/courses/{courseID}/payment-options": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configure installment options for future course applications
+         * @description Requires academy.course.administer, trusted app session, CSRF and expectedUpdatedAt. Allowed for draft or published courses before teaching starts, in draft/accepting/closed intakes. Tuition is unchanged. Null installmentTerms disables installments. Pending installment applications block changes, including expired seat holds; existing Billing schedules remain unchanged. Course and cohort locks serialize with application submission. Updates and audit events are atomic.
+         */
+        put: operations["changeCoursePaymentOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/academy/courses/{courseID}/admissions": {
         parameters: {
             query?: never;
@@ -4759,6 +4784,12 @@ export interface components {
             tuitionAmountMinor: number;
             installmentTerms?: components["schemas"]["InstallmentTerms"];
         };
+        ChangeCoursePaymentOptionsRequest: {
+            /** Format: date-time */
+            expectedUpdatedAt: string;
+            /** @description Null disables installments. Count includes the initial payment; subsequent payment n is due (n-1) intervals after the later of cohort start and initial payment confirmation. */
+            installmentTerms: components["schemas"]["InstallmentTerms"] | null;
+        };
         InstallmentTerms: {
             /** Format: int64 */
             initialAmountMinor: number;
@@ -4940,7 +4971,8 @@ export interface components {
             lastName: string;
             phone: string;
             currentRole: string;
-            learningGoal: string;
+            /** @description Optional learning goals; an empty value does not block submission. */
+            learningGoal?: string;
             experienceLevel: string;
             hasLaptop: boolean | null;
         };
@@ -7056,6 +7088,43 @@ export interface operations {
             400: components["responses"]["InvalidRequest"];
             401: components["responses"]["AuthenticationRequired"];
             403: components["responses"]["BrowserMutationDenied"];
+            409: components["responses"]["AcademyConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    changeCoursePaymentOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCoursePaymentOptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Current course with its updated admission setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["RateLimitExceeded"];

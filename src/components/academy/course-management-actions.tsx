@@ -9,6 +9,7 @@ import {
   publishCourse,
   changeCourseAdmissions,
 } from "@/lib/api/academy";
+import { CoursePaymentOptions } from "./course-payment-options";
 import { Dialog } from "@/components/ui/dialog";
 
 export function CourseManagementActions({
@@ -237,6 +238,15 @@ export function CourseManagementActions({
           {notice}
         </p>
       )}
+      <CoursePaymentOptions
+        course={course}
+        canEdit={Boolean(
+          planning &&
+          cohort &&
+          new Date() < new Date(cohort.startsAt) &&
+          course.status !== "archived",
+        )}
+      />
       <Dialog
         open={confirmation !== null}
         onClose={() => setConfirmation(null)}
