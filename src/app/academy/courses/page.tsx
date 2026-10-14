@@ -1,4 +1,5 @@
 "use client";
+import { Dialog } from "@/components/ui/dialog";
 import { QueryState } from "@/components/ui/query-state";
 
 import * as React from "react";
@@ -121,7 +122,7 @@ export default function CoursesManagementPage() {
   });
 
   const cohorts = cohortsData || [];
-  const draftCohorts = cohorts.filter((c) => c.status === "draft");
+  const draftCohorts = cohorts.filter((c) => c.status === "draft" || c.status === "accepting_applications");
   const workforce = (workforceData || []).filter(
     (member) =>
       member.status === "active" &&
@@ -178,7 +179,7 @@ export default function CoursesManagementPage() {
           ? err.status === 400
             ? "Check the course code, tuition and instructor. The code must be lowercase with single hyphens, and the instructor must have completed account setup."
             : err.status === 409
-              ? "The course code already exists in this cohort, or the cohort is no longer a draft. Refresh and choose a unique code."
+              ? "The course code already exists in this cohort, or the cohort is no longer accepting course changes. Refresh and choose a unique code."
               : err.message
           : "We couldn’t create the course. Check your connection and try again.",
       );
@@ -199,7 +200,7 @@ export default function CoursesManagementPage() {
     setModalError(null);
 
     if (!targetCohortId) {
-      setModalError("Please select a draft cohort.");
+      setModalError("Select a draft cohort or one accepting applications.");
       return;
     }
     if (!leadInstructorId) {
@@ -525,7 +526,7 @@ export default function CoursesManagementPage() {
             <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              className="w-full pl-8 pr-3 py-1.5 rounded-control border border-border-default bg-surface-field text-sm"
+              className="course-search-control w-full pl-8 pr-3 py-1.5 rounded-control border border-border-default bg-surface-field text-sm"
               placeholder="Search by course name, code, or cohort..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -562,7 +563,7 @@ export default function CoursesManagementPage() {
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
                     No Academy courses registered yet. Create a course under a
-                    draft cohort to start building your curriculum.
+                    draft cohort or one accepting applications to start building your curriculum.
                   </td>
                 </tr>
               ) : (
@@ -622,19 +623,7 @@ export default function CoursesManagementPage() {
 
       {/* Modal: Create Course */}
       {createModalOpen && (
-        <div className="modal-backdrop">
-          <div className="card modal-card p-6 max-w-lg w-full space-y-4">
-            <div className="between">
-              <h2>Create course</h2>
-              <button
-                type="button"
-                onClick={() => setCreateModalOpen(false)}
-                className="iconbtn"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+        <Dialog open={createModalOpen} onClose={() => setCreateModalOpen(false)} title="Create course" busy={createMutation.isPending}>
             {modalError && (
               <div className="banner error text-xs flex items-center gap-2">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -645,13 +634,13 @@ export default function CoursesManagementPage() {
             <form onSubmit={handleCreateCourse} className="space-y-4 text-sm">
               <div>
                 <label className="small muted block mb-1">
-                  Target cohort (must be draft status){" "}
+                  Target cohort{" "}
                   <span className="text-red">*</span>
                 </label>
+                <p className="small muted mb-2">Courses can be added while a cohort is draft or accepting applications.</p>
                 {draftCohorts.length === 0 ? (
                   <div className="p-3 rounded-control bg-surface-subtle border border-border-default text-xs text-muted">
-                    No draft cohorts available. Create a new draft cohort first
-                    in Academy Cohorts.
+                    No cohorts are available for new courses. Select a draft cohort or one accepting applications in Academy Cohorts.
                   </div>
                 ) : (
                   <select
@@ -781,8 +770,7 @@ export default function CoursesManagementPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

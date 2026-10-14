@@ -544,3 +544,25 @@ main.auth-frame {
 
 /* Imported preview form rules are unlayered; keep icon space explicit here. */
 .workforce-directory-control { padding-inline: 40px; }
+
+/* Cohort workspace: prevent preview styles from squeezing titles and actions. */
+.cohort-workspace { display: grid; gap: 24px; min-width: 0; }
+.cohort-workspace .cohort-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.cohort-workspace .cohort-title-block { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.cohort-workspace .cohort-title-block h1 { flex-basis: 100%; order: 3; font-size: 30px; line-height: 1.2; margin-top: 8px; overflow-wrap: anywhere; }
+.cohort-workspace .cohort-title-block > span { white-space: nowrap; flex-shrink: 0; }
+.cohort-workspace .cohort-actions, .cohort-workspace .cohort-course-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cohort-workspace button { white-space: nowrap; flex-shrink: 0; }
+.cohort-workspace .cohort-heading > div:first-child { min-width: 0; }
+.cohort-workspace .cohort-heading > div:first-child > p { margin-top: 12px; max-width: 64ch; }
+.cohort-workspace .cohort-guidance { display: grid; gap: 8px; padding: 16px 20px; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-surface-subtle); font-size: 13px; }
+.cohort-workspace .cohort-guidance p { color: var(--color-text-muted); margin-top: 4px; }
+.cohort-workspace .cohort-course-card { display: grid; gap: 24px; padding: 24px; }
+.cohort-workspace .cohort-course-content { min-width: 0; }
+.cohort-workspace .cohort-course-content h3 { overflow-wrap: anywhere; }
+.cohort-workspace .cohort-course-actions { padding-top: 16px; border-top: 1px solid var(--color-border-default); }
+.course-search-control { padding-left: 40px; padding-right: 12px; }
+@media (min-width: 1200px) {
+  .cohort-workspace .cohort-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .cohort-workspace .cohort-actions { justify-content: flex-end; max-width: 360px; }
+}
