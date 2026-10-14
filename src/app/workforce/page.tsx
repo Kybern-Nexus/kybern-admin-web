@@ -205,7 +205,7 @@ export default function WorkforcePage() {
 
   const members = listQuery.data?.data ?? [];
   const filtered = members.filter((member) =>
-    `${member.id} ${member.identityUserId} ${member.relationship} ${member.status}`
+    `${member.id} ${member.identityUserId} ${member.identity?.email ?? ""} ${member.identity?.displayName ?? ""} ${member.identity?.firstName ?? ""} ${member.identity?.lastName ?? ""} ${member.identity?.roles.map((role) => role.name).join(" ") ?? ""} ${member.relationship} ${member.status}`
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
@@ -303,7 +303,7 @@ export default function WorkforcePage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-border-default bg-surface-raised px-3 py-2 text-xs text-text-secondary">
             <Shield className="h-3.5 w-3.5 text-action-primary" />
-            Identity details stay private
+            Authorized staff directory
           </span>
           <Link href="/invitations">
             <Button size="sm" className="gap-2">
@@ -315,7 +315,7 @@ export default function WorkforcePage() {
         </div>
       </header>
 
-      <section className="grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="rounded-card border border-border-default bg-surface-raised p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -333,13 +333,13 @@ export default function WorkforcePage() {
           </div>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <label className="relative min-w-0 flex-1">
-              <span className="sr-only">Search by record or identity ID</span>
+              <span className="sr-only">Search names, emails or roles</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by record or identity ID"
-                className="h-10 pl-9"
+                placeholder="Search names, emails or roles"
+                className="workforce-directory-control h-10 pl-10"
               />
             </label>
             <label className="relative sm:w-44">
@@ -350,7 +350,7 @@ export default function WorkforcePage() {
                 onChange={(event) =>
                   setStatus(event.target.value as FilterStatus)
                 }
-                className="h-10 w-full appearance-none rounded-control border border-border-default bg-surface-raised pl-9 pr-9 text-sm text-text-primary outline-none transition focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="workforce-directory-control h-10 w-full appearance-none [&>option]:text-text-primary rounded-control border border-border-default bg-surface-raised pl-10 pr-10 text-sm text-text-primary outline-none transition focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {statusOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -370,7 +370,7 @@ export default function WorkforcePage() {
                     event.target.value as "all" | WorkforceRelationship,
                   )
                 }
-                className="h-10 w-full appearance-none rounded-control border border-border-default bg-surface-raised pl-9 pr-9 text-sm text-text-primary outline-none transition focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="workforce-directory-control h-10 w-full appearance-none [&>option]:text-text-primary rounded-control border border-border-default bg-surface-raised pl-10 pr-10 text-sm text-text-primary outline-none transition focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 <option value="all">All relationships</option>
                 <option value="employee">Employee</option>
@@ -384,11 +384,12 @@ export default function WorkforcePage() {
           <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-action-primary" />
           <div>
             <p className="text-xs font-semibold text-text-primary">
-              Why no names or emails?
+              Relationships and roles
             </p>
             <p className="mt-1.5 text-xs leading-5 text-text-muted">
-              This API intentionally returns stable IDs only. It does not expose
-              private Identity profile data in the workforce directory.
+              Employee or contractor describes the staff relationship. Role
+              badges show assigned application access, such as administrator or
+              instructor. A person can hold more than one role.
             </p>
           </div>
         </aside>
@@ -437,7 +438,7 @@ export default function WorkforcePage() {
             <p className="mt-1 max-w-sm text-xs leading-5 text-text-muted">
               {isKybernApiError(listQuery.error) &&
               listQuery.error.status === 403
-                ? "Your account doesn’t have permission to view workforce records."
+                ? "This directory requires an active staff relationship and permission to read staff records. Ask your administrator to check your staff access."
                 : "Check your connection, then try loading the directory again."}
             </p>
             <Button
@@ -461,7 +462,7 @@ export default function WorkforcePage() {
             </h3>
             <p className="mt-1 max-w-sm text-xs leading-5 text-text-muted">
               {search
-                ? "Try a different ID or clear your search."
+                ? "Try a name, email or role, or clear your search."
                 : "When an invitation is accepted, the new staff relationship appears here."}
             </p>
             {search ? (
@@ -484,18 +485,19 @@ export default function WorkforcePage() {
           </div>
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(220px,1.7fr)_minmax(100px,.8fr)_minmax(100px,.8fr)_minmax(125px,1fr)_40px] items-center gap-4 border-b border-border-default bg-surface-subtle/40 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[.09em] text-text-muted md:grid">
-              <span>Workforce record</span>
+            <div className="hidden grid-cols-[minmax(160px,1.2fr)_minmax(200px,1.5fr)_minmax(150px,1fr)_100px_100px_40px] items-center gap-4 border-b border-border-default bg-surface-subtle/40 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[.09em] text-text-muted xl:grid">
+              <span>Staff member</span>
+              <span>Email address</span>
+              <span>Application roles</span>
               <span>Status</span>
               <span>Relationship</span>
-              <span>Started</span>
               <span />
             </div>
             <div className="divide-y divide-border-default">
               {filtered.map((member) => (
                 <div
                   key={member.id}
-                  className="group flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-surface-subtle/35 sm:px-5 md:grid md:grid-cols-[minmax(220px,1.7fr)_minmax(100px,.8fr)_minmax(100px,.8fr)_minmax(125px,1fr)_40px] md:items-center md:gap-4"
+                  className="group flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-surface-subtle/35 sm:px-5 xl:grid xl:grid-cols-[minmax(160px,1.2fr)_minmax(200px,1.5fr)_minmax(150px,1fr)_100px_100px_40px] xl:items-center xl:gap-4"
                 >
                   <button
                     type="button"
@@ -507,36 +509,69 @@ export default function WorkforcePage() {
                     </span>
                     <span className="min-w-0">
                       <span className="block text-xs font-semibold text-text-primary">
-                        Workforce {shortId(member.id)}
+                        {member.identity?.displayName ||
+                          [
+                            member.identity?.firstName,
+                            member.identity?.lastName,
+                          ]
+                            .filter(Boolean)
+                            .join(" ") ||
+                          "Name not added"}
                       </span>
-                      <span className="mt-1 block font-mono text-[10px] text-text-muted">
-                        Identity {shortId(member.identityUserId)}
+                      <span className="mt-1 block text-[10px] text-text-muted">
+                        {member.identity?.displayName
+                          ? [
+                              member.identity.firstName,
+                              member.identity.lastName,
+                            ]
+                              .filter(Boolean)
+                              .join(" ")
+                          : "Staff profile"}
                       </span>
                     </span>
                   </button>
+                  <div className="min-w-0 break-words text-xs text-text-secondary">
+                    <span className="mr-2 text-[10px] uppercase tracking-wide text-text-muted xl:hidden">
+                      Email
+                    </span>
+                    {member.identity?.email ?? "Identity details unavailable"}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-wide text-text-muted xl:hidden">
+                      Roles
+                    </span>
+                    {member.identity?.roles.length ? (
+                      member.identity.roles.map((role) => (
+                        <span
+                          key={role.key}
+                          className="rounded-full border border-border-default bg-surface-subtle px-2 py-1 text-[10px] font-medium text-text-primary"
+                        >
+                          {role.name}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-text-muted">
+                        No assigned roles
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center justify-between sm:justify-start">
-                    <span className="text-[10px] uppercase tracking-wide text-text-muted md:hidden">
+                    <span className="text-[10px] uppercase tracking-wide text-text-muted xl:hidden">
                       Status
                     </span>
                     <StatusPill status={member.status} />
                   </div>
                   <div className="flex items-center justify-between text-xs capitalize text-text-secondary sm:justify-start">
-                    <span className="text-[10px] uppercase tracking-wide text-text-muted md:hidden">
+                    <span className="text-[10px] uppercase tracking-wide text-text-muted xl:hidden">
                       Relationship
                     </span>
                     {member.relationship}
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-text-secondary sm:justify-start">
-                    <span className="text-[10px] uppercase tracking-wide text-text-muted md:hidden">
-                      Started
-                    </span>
-                    {prettyDate(member.activatedAt ?? member.createdAt)}
                   </div>
                   <div className="flex justify-end">
                     <Button
                       variant="quiet"
                       size="icon"
-                      aria-label={`View workforce record ${shortId(member.id)}`}
+                      aria-label={`View staff details for ${member.identity?.email ?? shortId(member.id)}`}
                       onClick={() => setSelectedId(member.id)}
                     >
                       <MoreHorizontal className="h-4 w-4" />
@@ -551,7 +586,9 @@ export default function WorkforcePage() {
                   Showing {filtered.length} of {total} records in this result
                   set
                 </span>
-                <span>List access is controlled by workforce.member.read</span>
+                <span>
+                  Staff details are visible to authorized administrators
+                </span>
               </div>
             )}
           </>
@@ -592,7 +629,7 @@ export default function WorkforcePage() {
                   Member details
                 </h2>
                 <p className="mt-1 text-xs text-text-muted">
-                  Internal lifecycle information
+                  Staff profile, relationship and access
                 </p>
               </div>
               <Button
@@ -633,6 +670,41 @@ export default function WorkforcePage() {
               ) : (
                 detail && (
                   <>
+                    {detail.identity && (
+                      <div className="mb-5 space-y-2 rounded-card border border-border-default bg-surface-subtle/35 p-4">
+                        <p className="text-sm font-semibold text-text-primary">
+                          {detail.identity.displayName ||
+                            [
+                              detail.identity.firstName,
+                              detail.identity.lastName,
+                            ]
+                              .filter(Boolean)
+                              .join(" ") ||
+                            "Name not added"}
+                        </p>
+                        <p className="break-words text-sm text-text-secondary">
+                          {detail.identity.email}
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wide text-text-muted">
+                          Application roles
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {detail.identity.roles.map((role) => (
+                            <span
+                              key={role.key}
+                              className="rounded-full border border-border-default bg-surface-raised px-2 py-1 text-xs text-text-primary"
+                            >
+                              {role.name}
+                            </span>
+                          ))}
+                          {!detail.identity.roles.length && (
+                            <span className="text-xs text-text-muted">
+                              No assigned roles
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between rounded-card border border-border-default bg-surface-subtle/35 p-4">
                       <div className="flex items-center gap-3">
                         <span className="grid h-10 w-10 place-items-center rounded-full border border-border-default bg-surface-raised text-text-secondary">

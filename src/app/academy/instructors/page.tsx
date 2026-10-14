@@ -18,6 +18,7 @@ import {
   type InstructorAssignment,
   type InstructorChange,
 } from "@/lib/api/instructors";
+import { listWorkforceMembers } from "@/lib/api/workforce";
 import { listCohorts, listCohortCourses } from "@/lib/api/academy";
 import { Dialog } from "@/components/ui/dialog";
 import { QueryState } from "@/components/ui/query-state";
@@ -37,6 +38,21 @@ export default function InstructorsPage() {
     enabled: isAuthenticated,
     retry: false,
   });
+  const staff = useQuery({
+    queryKey: ["workforce", "directory-people"],
+    queryFn: () => listWorkforceMembers({ limit: 100 }),
+    enabled: isAuthenticated,
+    retry: false,
+  });
+  const staffName = (userId: string) => {
+    const profile = staff.data?.data.find(
+      (member) => member.identityUserId === userId,
+    )?.identity;
+    return (
+      profile?.displayName ||
+      [profile?.firstName, profile?.lastName].filter(Boolean).join(" ")
+    );
+  };
   return (
     <div className="stack">
       <header className="pagehead between">
@@ -125,8 +141,8 @@ export default function InstructorsPage() {
                   {query.data.data.map((i) => (
                     <tr key={i.userId}>
                       <td>
-                        <strong>{i.email}</strong>
-                        <small className="mono">{i.userId.slice(0, 8)}</small>
+                        <strong>{staffName(i.userId) || i.email}</strong>
+                        {staffName(i.userId) && <small>{i.email}</small>}
                       </td>
                       <td>{i.status}</td>
                       <td>

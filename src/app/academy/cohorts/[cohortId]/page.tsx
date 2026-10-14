@@ -27,7 +27,9 @@ import {
   type CreateCourseRequest,
   type CurriculumVersion,
   type CurriculumContent,
+  type WorkforceMember,
 } from "@/lib/api/academy";
+import { listInstructorAssignments } from "@/lib/api/instructors";
 import { AcademyNav } from "@/components/academy/academy-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,14 +137,55 @@ export default function CohortDetailPage() {
   });
 
   // Query workforce members for instructor assignment
-  const { data: workforceData } = useQuery({
-    queryKey: ["admin", "workforce", "members"],
+  const { data: workforceData, isLoading: workforceLoading, error: workforceError, refetch: refetchWorkforce } = useQuery({
+    queryKey: ["workforce", "cohort-instructors"],
     queryFn: async () => {
-      const res = await listWorkforceMembers();
-      return res.data || [];
+      const members: WorkforceMember[] = [];
+      let offset = 0;
+      while (true) {
+        const page = await listWorkforceMembers({ limit: 100, offset, status: "active" });
+        members.push(...page.data);
+        offset += page.data.length;
+        if (page.data.length === 0 || offset >= page.meta.total) break;
+      }
+      return members;
     },
-    enabled: isAuthenticated && isCourseModalOpen,
+    enabled: isAuthenticated,
   });
+
+  const eligibleInstructors = (workforceData || []).filter(
+    (member) => member.status === "active" && member.identity?.accessReady &&
+      member.identity.roles.some((role) => role.key === "academy.instructor") &&
+      Boolean(member.identity.email),
+  );
+  const instructorName = (member: WorkforceMember) =>
+    member.identity?.displayName ||
+    [member.identity?.firstName, member.identity?.lastName].filter(Boolean).join(" ") ||
+    member.identity?.email || "Profile unavailable";
+
+  const { data: instructorAssignments, isLoading: leadNamesLoading } = useQuery({
+    queryKey: ["academy", "cohort-lead-names", cohortId, workforceData?.map((member) => member.identityUserId)],
+    enabled: isAuthenticated && Boolean(workforceData),
+    queryFn: async () => {
+      const names: Record<string, string> = {};
+      await Promise.all((workforceData || []).filter((member) =>
+        member.identity?.roles.some((role) => role.key === "academy.instructor")
+      ).map(async (member) => {
+        let offset = 0;
+        let more = true;
+        while (more) {
+          const page = await listInstructorAssignments(member.identityUserId, offset);
+          for (const assignment of page.data) {
+            if (assignment.courseId && !assignment.revokedAt) names[assignment.id] = instructorName(member);
+          }
+          offset += page.data.length;
+          more = page.data.length > 0 && offset < page.meta.total;
+        }
+      }));
+      return names;
+    },
+  });
+  const canCreateCourse = cohort?.status === "draft" || cohort?.status === "accepting_applications";
 
   // Open Applications Mutation
   const openAppsMutation = useMutation({
@@ -173,7 +216,13 @@ export default function CohortDetailPage() {
     },
     onError: (err) => {
       setCourseError(
-        isKybernApiError(err) ? err.message : "Failed to create course."
+        isKybernApiError(err)
+          ? err.status === 409
+            ? "The course code may already exist, or this cohort no longer allows course setup. Refresh and check the cohort status."
+            : err.status === 400
+              ? "Check the course code, tuition and selected instructor."
+              : err.message
+          : "We couldn’t create the course. Check your connection and try again."
       );
     },
   });
@@ -302,17 +351,23 @@ export default function CohortDetailPage() {
 
   function handleCreateCourseSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!canCreateCourse) { setCourseError("Courses can be added while the cohort is Draft or Accepting Applications."); return; }
     if (!courseCode.trim() || !courseName.trim() || !leadInstructorId.trim()) {
-      setCourseError("Please fill in course code, name, and instructor ID.");
+      setCourseError("Enter the course code and name, and select a lead instructor.");
       return;
     }
 
-    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(courseCode.trim().toLowerCase())) {
+    if (!eligibleInstructors.some((member) => member.identityUserId === leadInstructorId)) {
+      setCourseError("Select an active instructor who has completed account setup.");
+      return;
+    }
+
+    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(courseCode.trim().replace(/[‐‑‒–—−]/g, "-").toLowerCase())) {
       setCourseError("Use letters, numbers and single hyphens for the course code."); return;
     }
 
     createCourseMutation.mutate({
-      code: courseCode.trim().toLowerCase(),
+      code: courseCode.trim().replace(/[‐‑‒–—−]/g, "-").toLowerCase(),
       name: courseName.trim(),
       description: courseDesc.trim(),
       leadInstructorUserId: leadInstructorId.trim(),
@@ -323,7 +378,7 @@ export default function CohortDetailPage() {
   const hasPublishedCourse = coursesData?.some((c) => c.status === "published");
 
   return (
-    <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="cohort-workspace flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       <AcademyNav />
 
       {/* Back button and Cohort Header */}
@@ -343,9 +398,9 @@ export default function CohortDetailPage() {
             Cohort not found.
           </div>
         ) : (
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="cohort-heading">
             <div>
-              <div className="flex items-center gap-3">
+              <div className="cohort-title-block">
                 <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-surface-subtle text-action-primary border border-border-default">
                   {cohort.code}
                 </span>
@@ -371,7 +426,7 @@ export default function CohortDetailPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="cohort-actions">
               {cohort.status === "draft" && coursesData?.length === 0 && <Button variant="secondary" size="sm" onClick={() => { scheduleMutation.reset(); setScheduleOpen(true); }}>Edit schedule</Button>}
               {cohort.status === "draft" && (
                 <Button
@@ -400,7 +455,8 @@ export default function CohortDetailPage() {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => setIsCourseModalOpen(true)}
+                onClick={() => { resetCourseForm(); setIsCourseModalOpen(true); }}
+                disabled={!canCreateCourse}
                 className="gap-2"
               >
                 <Plus className="h-4 w-4" />
@@ -412,6 +468,13 @@ export default function CohortDetailPage() {
       </div>
 
       {(cohortReadError || courseReadError) && <p role="alert" className="rounded-card border border-status-danger/30 p-4 text-status-danger">{(cohortReadError || courseReadError)?.message}</p>}
+      {cohort && (
+        <div className="cohort-guidance" role="status">
+          <div><strong>{canCreateCourse ? "Course setup is open" : "Course setup is closed"}</strong>
+          <p>{canCreateCourse ? "Add courses while this cohort is draft or accepting applications. Each course needs an approved curriculum before publication." : "This cohort has moved beyond admissions. New courses can be added to a draft cohort or one accepting applications."}</p></div>
+          {cohort.status === "draft" && <p>Published courses become publicly visible when you open applications and the application window begins.</p>}
+        </div>
+      )}
       {/* Cohort Schedule Overview */}
       {cohort && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-card border border-border-default bg-surface-raised text-xs">
@@ -467,7 +530,8 @@ export default function CohortDetailPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setIsCourseModalOpen(true)}
+              onClick={() => { resetCourseForm(); setIsCourseModalOpen(true); }}
+              disabled={!canCreateCourse}
             >
               Add First Course
             </Button>
@@ -479,10 +543,10 @@ export default function CohortDetailPage() {
               return (
                 <div
                   key={course.id}
-                  className="rounded-card border border-border-default bg-surface-raised p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5"
+                  className="cohort-course-card rounded-card border border-border-default bg-surface-raised p-5 shadow-xs"
                 >
-                  <div className="space-y-1.5 max-w-2xl">
-                    <div className="flex items-center gap-2.5">
+                  <div className="cohort-course-content space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-surface-subtle text-action-primary border border-border-default">
                         {course.code}
                       </span>
@@ -508,10 +572,10 @@ export default function CohortDetailPage() {
                         </strong>
                       </span>
                       <span className="text-text-muted">
-                        Lead Instructor ID:{" "}
-                        <span className="font-mono text-text-primary text-[11px]">
-                          {course.leadInstructorAssignmentId}
-                        </span>
+                        Lead instructor:{" "}
+                        <Link href="/academy/instructors" className="text-text-primary underline underline-offset-4">
+                          {instructorAssignments?.[course.leadInstructorAssignmentId] || (leadNamesLoading ? "Loading instructor…" : "View in instructor directory")}
+                        </Link>
                       </span>
                       {course.publishedCurriculumVersionId && (
                         <span className="text-status-success font-medium flex items-center gap-1">
@@ -523,7 +587,7 @@ export default function CohortDetailPage() {
                   </div>
 
                   {/* Actions for this course */}
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="cohort-course-actions">
                     <Button
                       variant="secondary"
                       size="sm"
@@ -591,9 +655,9 @@ export default function CohortDetailPage() {
       )}
 
       {/* Create Course Modal */}
-      {isCourseModalOpen && (
+      {isCourseModalOpen && canCreateCourse && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-xl rounded-card border border-border-default bg-surface-raised p-6 shadow-lg space-y-6">
+          <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-card border border-border-default bg-surface-raised p-6 shadow-lg space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-border-default">
               <div className="flex items-center gap-2.5">
                 <BookOpen className="h-5 w-5 text-action-primary" />
@@ -674,39 +738,33 @@ export default function CohortDetailPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                  Lead Instructor User ID *
+                <label htmlFor="cohort-lead-instructor" className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5">
+                  Lead instructor *
                 </label>
-                {workforceData && workforceData.length > 0 ? (
-                  <div className="space-y-2">
-                    <select
-                      className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
-                      value={leadInstructorId}
-                      onChange={(e) => setLeadInstructorId(e.target.value)}
-                    >
-                      <option value="">Select from active workforce members...</option>
-                      {workforceData.map((m) => (
-                        <option key={m.id} value={m.identityUserId}>
-                          {m.identityUserId} ({m.relationship})
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-[11px] text-text-muted">
-                      Or input raw identity UUID:
-                    </p>
-                    <Input
-                      placeholder="e.g. 141e35e3-21ad-4cc1-96e3-e8d379b07b37"
-                      value={leadInstructorId}
-                      onChange={(e) => setLeadInstructorId(e.target.value)}
-                    />
+                <select
+                  id="cohort-lead-instructor"
+                  className="w-full rounded-control border border-border-default bg-surface-base px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20 disabled:opacity-60"
+                  value={leadInstructorId}
+                  onChange={(e) => setLeadInstructorId(e.target.value)}
+                  disabled={workforceLoading || Boolean(workforceError) || eligibleInstructors.length === 0}
+                  required
+                >
+                  <option value="">{workforceLoading ? "Loading instructors…" : "Select a lead instructor"}</option>
+                  {eligibleInstructors.map((member) => (
+                    <option key={member.id} value={member.identityUserId}>
+                      {instructorName(member)}{member.identity?.email && instructorName(member) !== member.identity.email ? ` — ${member.identity.email}` : ""}
+                    </option>
+                  ))}
+                </select>
+                {workforceError ? (
+                  <div role="alert" className="mt-2 space-y-2 text-sm text-text-muted">
+                    <p>We couldn’t load the instructor directory. Check your staff access or try again.</p>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => void refetchWorkforce()}>Try again</Button>
                   </div>
+                ) : !workforceLoading && eligibleInstructors.length === 0 ? (
+                  <p className="mt-2 text-sm text-text-muted">No eligible instructors available. <Link href="/academy/instructors" className="underline underline-offset-4">Manage instructors</Link> to invite an instructor or complete their account setup.</p>
                 ) : (
-                  <Input
-                    placeholder="e.g. 141e35e3-21ad-4cc1-96e3-e8d379b07b37"
-                    value={leadInstructorId}
-                    onChange={(e) => setLeadInstructorId(e.target.value)}
-                    required
-                  />
+                  <p className="mt-2 text-xs text-text-muted">Active instructors who have completed account setup. Names and email addresses identify each person.</p>
                 )}
               </div>
 
@@ -723,7 +781,7 @@ export default function CohortDetailPage() {
                   type="submit"
                   variant="primary"
                   size="sm"
-                  disabled={createCourseMutation.isPending}
+                  disabled={!canCreateCourse || createCourseMutation.isPending || workforceLoading || Boolean(workforceError) || !eligibleInstructors.some((member) => member.identityUserId === leadInstructorId)}
                 >
                   {createCourseMutation.isPending ? "Creating..." : "Create Course"}
                 </Button>
