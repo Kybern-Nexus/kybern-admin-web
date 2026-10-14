@@ -154,7 +154,10 @@ export interface paths {
         /** List published, positively priced courses in an open cohort */
         get: operations["listOpenCohortCourses"];
         put?: never;
-        /** Create a draft course with its required lead and server-owned tuition */
+        /**
+         * Create a draft course with its required lead and server-owned tuition
+         * @description Requires academy.course.administer. The cohort must be draft or accepting applications. Later cohort lifecycle states reject new courses.
+         */
         post: operations["createCourse"];
         delete?: never;
         options?: never;
@@ -421,16 +424,17 @@ export interface paths {
     "/v1/academy/curricula/{versionID}/reviews": {
         parameters: {
             query?: never;
-            header: {
-                /** @description Session-bound 256-bit base64url synchronizer token. */
-                "X-CSRF-Token": components["parameters"]["CSRFToken"];
-            };
+            header?: never;
             path: {
                 versionID: components["parameters"]["CurriculumVersionID"];
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read private review feedback for an exact curriculum version
+         * @description Requires curriculum management permission and an active assignment for the exact course, or curriculum review permission for a non-draft version. Learners and public callers cannot access reviews. Newest decisions first. Responses are no-store.
+         */
+        get: operations["listCurriculumVersionReviews"];
         put?: never;
         /** Approve a curriculum or request changes */
         post: operations["reviewCurriculumVersion"];
@@ -454,7 +458,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Publish a course with an approved curriculum */
+        /**
+         * Publish a course with an approved curriculum
+         * @description Requires academy.course.administer and an approved curriculum. The cohort must be draft or accepting applications. Public visibility additionally requires an open application window and positive tuition.
+         */
         post: operations["publishCourse"];
         delete?: never;
         options?: never;
@@ -5292,6 +5299,10 @@ export interface components {
                 leadInstructorAssignment: components["schemas"]["InstructorAssignment"];
             };
         };
+        CurriculumReviewListSuccess: {
+            data: components["schemas"]["CurriculumReview"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         CurriculumReviewSuccess: {
             data: {
                 version: components["schemas"]["CurriculumVersion"];
@@ -6875,6 +6886,37 @@ export interface operations {
             };
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    listCurriculumVersionReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                versionID: components["parameters"]["CurriculumVersionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Review history for this version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumReviewListSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };
