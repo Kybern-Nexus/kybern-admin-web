@@ -50,7 +50,11 @@ export function WorkspaceSwitcher({
 }) {
   const access = useWorkspaceAccess();
   const others = (Object.keys(labels) as (keyof WorkspaceAccess)[]).filter(
-    (key) => key !== current && access.data?.[key],
+    (key) =>
+      key !== current &&
+      key !== "admin" &&
+      current !== "admin" &&
+      access.data?.[key],
   );
   if (!others.length) return null;
   return (
@@ -179,7 +183,8 @@ export function WorkspaceGate({
         </p>
       )}
       <p className="text-xs text-text-muted">
-        Sign-out ends this browser’s shared Kybern session across workspaces.
+        Sign-out ends this app’s session. Your session in the other app stays
+        signed in.
       </p>
     </main>
   );
