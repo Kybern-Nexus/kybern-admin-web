@@ -63,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     },
     retry: false,
+    refetchOnWindowFocus: "always",
     staleTime: 5 * 60 * 1000,
   });
 
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         if (!isAuthError(error)) throw error;
       }
+      await queryClient.cancelQueries();
       queryClient.removeQueries({
         predicate: (query) =>
           query.queryKey[0] !== "auth" || query.queryKey[1] !== "me",

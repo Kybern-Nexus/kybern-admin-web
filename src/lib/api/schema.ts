@@ -131,7 +131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List cohorts currently accepting applications */
+        /** List public cohorts with published courses */
         get: operations["listOpenCohorts"];
         put?: never;
         /** Create a draft cohort */
@@ -151,12 +151,12 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List published, positively priced courses in an open cohort */
+        /** List published, positively priced courses with their admission settings */
         get: operations["listOpenCohortCourses"];
         put?: never;
         /**
          * Create a draft course with its required lead and server-owned tuition
-         * @description Requires academy.course.administer. The cohort must be draft or accepting applications. Later cohort lifecycle states reject new courses.
+         * @description Requires academy.course.administer. The cohort must be draft, accepting_applications or applications_closed. Active and terminal cohorts reject new courses.
          */
         post: operations["createCourse"];
         delete?: never;
@@ -444,6 +444,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/academy/courses/{courseID}/admissions": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open or close applications for an individual published course
+         * @description Requires academy.course.administer and expectedUpdatedAt. Opening requires positive tuition, a published course, and an intake that has not ended or started teaching. If the cohort is draft or applications_closed, opening its intake gate additionally requires academy.cohort.administer and does not open sibling courses. Dates and shared capacity remain enforced. Closing blocks new drafts, new seat reservations and reservation renewals; existing held payment journeys and learner access remain intact. A whole-cohort closure closes all course admission flags. Changes and outbox events commit atomically.
+         */
+        put: operations["changeCourseAdmissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/courses/{courseID}/publish": {
         parameters: {
             query?: never;
@@ -460,7 +485,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a course with an approved curriculum
-         * @description Requires academy.course.administer and an approved curriculum. The cohort must be draft or accepting applications. Public visibility additionally requires an open application window and positive tuition.
+         * @description Requires academy.course.administer and an approved curriculum. The cohort must be draft, accepting_applications or applications_closed. Publication requires positive tuition; new publication leaves course admissions closed until opened explicitly.
          */
         post: operations["publishCourse"];
         delete?: never;
@@ -1029,6 +1054,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/application-access/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover CSRF for the current application journey
+         * @description Requires a trusted Origin and a valid Identity or email-verified applicant cookie. Auto uses the same Identity-first precedence as application mutations. Applicant audience is only for applicant-session logout. It changes no session, actor or permission. No-store. Tokens are domain-separated and cannot recover cookies.
+         */
+        get: operations["recoverApplicationCSRF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/application-access/request": {
         parameters: {
             query?: never;
@@ -1484,6 +1529,46 @@ export interface paths {
          * @description Active regular sessions only. Application-only sessions and required first-login password changes cannot access this profile. No email, role, application, or graduation records are changed. An absent profile has empty names and version zero.
          */
         put: operations["replaceAccountProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover a session-bound CSRF token without rotating the session
+         * @description Requires the current session and an explicit trusted browser Origin. Returns a domain-separated session-bound token. Does not grant access, rotate cookies, or revoke concurrent sessions. Existing login CSRF tokens remain accepted. Response is private and no-store.
+         */
+        get: operations["recoverBrowserCSRF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the current account's permitted workspace shells
+         * @description Learner access requires an enrollment record; instructor and admin access require their explicit active role and an active Workforce relationship. Accounts requiring password replacement return no workspace access. This projection does not replace product-level authorization or reveal another user's data. Private and no-store.
+         */
+        get: operations["getWorkspaceAccess"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3901,6 +3986,8 @@ export interface components {
             installmentTerms: components["schemas"]["InstallmentTerms"] | null;
             /** @enum {string} */
             status: "draft" | "published" | "archived";
+            /** @description Course admission switch; actual enrollment also requires an eligible cohort window and capacity. New courses start closed. */
+            applicationsOpen?: boolean;
             publishedCurriculumVersionId?: components["schemas"]["UUID"];
             /** Format: date-time */
             createdAt: string;
@@ -4836,6 +4923,11 @@ export interface components {
             decision: "approved" | "changes_requested";
             feedback?: string;
         };
+        ChangeCourseAdmissionsRequest: {
+            /** Format: date-time */
+            expectedUpdatedAt: string;
+            applicationsOpen: boolean;
+        };
         PublishCourseRequest: {
             curriculumVersionId: components["schemas"]["UUID"];
         };
@@ -5509,6 +5601,19 @@ export interface components {
             csrfToken: components["schemas"]["BrowserCSRFToken"];
             /** Format: date-time */
             sessionExpiresAt: string;
+        };
+        WorkspaceAccess: {
+            learner: boolean;
+            instructor: boolean;
+            admin: boolean;
+        };
+        WorkspaceAccessSuccess: {
+            data: components["schemas"]["WorkspaceAccess"];
+        };
+        BrowserCSRFSuccess: {
+            data: {
+                csrfToken: string;
+            };
         };
         CurrentUserData: {
             user: components["schemas"]["User"];
@@ -6957,6 +7062,43 @@ export interface operations {
             503: components["responses"]["AcademyUnavailable"];
         };
     };
+    changeCourseAdmissions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                courseID: components["parameters"]["CourseID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCourseAdmissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Current course with its updated admission setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["AcademyConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
     publishCourse: {
         parameters: {
             query?: never;
@@ -8097,6 +8239,33 @@ export interface operations {
             503: components["responses"]["AcademyUnavailable"];
         };
     };
+    recoverApplicationCSRF: {
+        parameters: {
+            query?: {
+                audience?: "auto" | "applicant";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session-bound token for this browser-owned journey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserCSRFSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
     requestApplicationAccess: {
         parameters: {
             query?: never;
@@ -8883,6 +9052,53 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    recoverBrowserCSRF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A token for the current valid session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserCSRFSuccess"];
+                };
+            };
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    getWorkspaceAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace access for the current account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceAccessSuccess"];
+                };
+            };
+            401: components["responses"]["AuthenticationRequired"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["IdentityUnavailable"];
         };

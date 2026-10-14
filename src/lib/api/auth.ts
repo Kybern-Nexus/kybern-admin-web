@@ -1,5 +1,5 @@
 import { isAuthError } from "@/lib/errors";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, recoverBrowserCSRF } from "@/lib/api/client";
 import { setCsrfToken, clearCsrfToken } from "@/lib/auth/csrf";
 import type { components } from "@/lib/api/schema";
 
@@ -54,6 +54,7 @@ export async function getCurrentUser(): Promise<CurrentUserData> {
   const result = await apiClient<CurrentUserSuccess>("/v1/auth/me", {
     method: "GET",
   });
+  await recoverBrowserCSRF();
   return result.data;
 }
 
@@ -200,5 +201,13 @@ export async function acceptStaffInvitation(
   const result = await apiClient<
     components["schemas"]["WorkforceAcceptedInvitationSuccess"]
   >("/v1/workforce/invitations/accept", { method: "POST", body });
+  return result.data;
+}
+
+export type WorkspaceAccess = components["schemas"]["WorkspaceAccess"];
+export async function getWorkspaceAccess(): Promise<WorkspaceAccess> {
+  const result = await apiClient<
+    components["schemas"]["WorkspaceAccessSuccess"]
+  >("/v1/auth/workspaces");
   return result.data;
 }

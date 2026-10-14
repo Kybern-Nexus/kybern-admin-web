@@ -1,4 +1,8 @@
 "use client";
+import {
+  WorkspaceGate,
+  WorkspaceSwitcher,
+} from "@/components/auth/workspace-access";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useMobileNavigation } from "@/hooks/use-mobile-navigation";
 import { X } from "lucide-react";
@@ -149,7 +153,7 @@ function subscribeNavGroups(onChange: () => void) {
   };
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+function AdminShellContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -482,6 +486,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="sidebottom">
+          <WorkspaceSwitcher current="admin" />
           <Link
             href="/account"
             className="row account-entry"
@@ -623,5 +628,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       </Dialog>
     </>
+  );
+}
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const publicPage = [
+    "/login",
+    "/accept-invitation",
+    "/accept-staff-invitation",
+    "/first-login-password",
+    "/forgot-password",
+    "/reset-password",
+    "/password-setup",
+    "/set-password",
+    "/email-verification",
+    "/verify-email",
+  ].some((route) => path === route || path.startsWith(route + "/"));
+  if (publicPage) return <AdminShellContent>{children}</AdminShellContent>;
+  return (
+    <WorkspaceGate workspace="admin">
+      <AdminShellContent>{children}</AdminShellContent>
+    </WorkspaceGate>
   );
 }

@@ -1,16 +1,46 @@
 import { env } from "@/lib/env";
 import { parseErrorResponse } from "@/lib/errors";
-import { clearCsrfToken, getCsrfToken } from "@/lib/auth/csrf";
+import { clearCsrfToken, getCsrfToken, setCsrfToken } from "@/lib/auth/csrf";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export interface ApiRequestOptions {
+  csrfRetried?: boolean;
   method?: HttpMethod;
   body?: unknown;
   signal?: AbortSignal;
   idempotencyKey?: string;
   headers?: Record<string, string>;
   searchParams?: Record<string, string | number | boolean | undefined | null>;
+}
+
+let recoveringCSRF: Promise<string> | null = null;
+export function recoverBrowserCSRF(): Promise<string> {
+  if (!recoveringCSRF) {
+    recoveringCSRF = apiClient<
+      import("./schema").components["schemas"]["BrowserCSRFSuccess"]
+    >("/v1/auth/csrf")
+      .then((result) => {
+        setCsrfToken(result.data.csrfToken);
+        return result.data.csrfToken;
+      })
+      .finally(() => {
+        recoveringCSRF = null;
+      });
+  }
+  return recoveringCSRF;
+}
+function needsSessionCSRF(path: string): boolean {
+  return ![
+    "/v1/auth/login",
+    "/v1/auth/password-reset/",
+    "/v1/auth/password-setup/",
+    "/v1/auth/email-verification/",
+    "/v1/identity/invitations/accept",
+    "/v1/academy/application-access/",
+    "/v1/academy/applications/",
+    "/v1/academy/enrollments/",
+  ].some((prefix) => path.startsWith(prefix));
 }
 
 function generateRequestId(): string {
@@ -61,6 +91,14 @@ export async function apiClient<T>(
 
   const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
 
+  if (
+    isMutating &&
+    needsSessionCSRF(normalizedPath) &&
+    !getCsrfToken() &&
+    !customHeaders["X-CSRF-Token"]
+  ) {
+    await recoverBrowserCSRF();
+  }
   if (isMutating) {
     const csrfToken = getCsrfToken();
     if (csrfToken) {
@@ -87,17 +125,25 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const error = await parseErrorResponse(response, requestId);
+    if (
+      error.code === "CSRF_VALIDATION_FAILED" &&
+      isMutating &&
+      needsSessionCSRF(normalizedPath) &&
+      !options.csrfRetried &&
+      !customHeaders["X-CSRF-Token"]
+    ) {
+      clearCsrfToken();
+      await recoverBrowserCSRF();
+      return apiClient<T>(path, { ...options, csrfRetried: true });
+    }
+
     const publicAuth =
       normalizedPath === "/v1/auth/login" ||
       normalizedPath.startsWith("/v1/auth/password-reset/") ||
       normalizedPath.startsWith("/v1/auth/password-setup/") ||
       normalizedPath.startsWith("/v1/auth/email-verification/") ||
       normalizedPath === "/v1/identity/invitations/accept";
-    if (
-      !publicAuth &&
-      typeof window !== "undefined" &&
-      (error.status === 401 || error.code === "CSRF_VALIDATION_FAILED")
-    ) {
+    if (!publicAuth && typeof window !== "undefined" && error.status === 401) {
       clearCsrfToken();
       window.dispatchEvent(
         new CustomEvent("kybern:session-invalid", {

@@ -506,3 +506,7 @@ export async function cancelClassSession(sessionId: string, data: components["sc
 export async function addClassSessionRecording(sessionId: string, data: components["schemas"]["PublishSessionRecordingRequest"]): Promise<components["schemas"]["ClassSessionSuccess"]> {
   return apiClient<components["schemas"]["ClassSessionSuccess"]>(`/v1/academy/sessions/${encodeURIComponent(sessionId)}/recordings`, { method: "POST", body: data });
 }
+
+export async function changeCourseAdmissions(courseId: string, body: components["schemas"]["ChangeCourseAdmissionsRequest"]): Promise<CourseSuccess> {
+ return apiClient<CourseSuccess>(`/v1/admin/academy/courses/${encodeURIComponent(courseId)}/admissions`,{method:"PUT",body});
+}

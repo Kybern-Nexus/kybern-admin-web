@@ -1,51 +1,20 @@
-/**
- * In-memory CSRF token store.
- * The CSRF token received during session establishment is kept strictly in memory
- * (with fallback to sessionStorage for refresh resilience) and transmitted via
- * X-CSRF-Token on mutating requests.
- */
-
-let memoryCsrfToken: string | null = null;
-const CSRF_STORAGE_KEY = "kybern_admin_csrf_token";
-
+/** Session-bound CSRF tokens stay in memory; the API recovers them on reload. */
+let token: string | null = null;
 export function getCsrfToken(): string | null {
-  if (memoryCsrfToken) return memoryCsrfToken;
-  if (typeof window !== "undefined") {
-    try {
-      const stored = sessionStorage.getItem(CSRF_STORAGE_KEY);
-      if (stored) {
-        memoryCsrfToken = stored;
-        return stored;
-      }
-    } catch {
-      // Ignore sessionStorage access errors
-    }
-  }
-  return null;
+  return token;
 }
-
-export function setCsrfToken(token: string | null): void {
-  memoryCsrfToken = token;
-  if (typeof window !== "undefined") {
-    try {
-      if (token) {
-        sessionStorage.setItem(CSRF_STORAGE_KEY, token);
-      } else {
-        sessionStorage.removeItem(CSRF_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore sessionStorage access errors
-    }
-  }
+export function setCsrfToken(value: string | null): void {
+  token = value;
 }
-
 export function clearCsrfToken(): void {
-  memoryCsrfToken = null;
-  if (typeof window !== "undefined") {
-    try {
-      sessionStorage.removeItem(CSRF_STORAGE_KEY);
-    } catch {
-      // Ignore sessionStorage access errors
-    }
+  token = null;
+}
+// Remove the legacy storage copy without persisting any replacement secret.
+if (typeof window !== "undefined") {
+  try {
+    sessionStorage.removeItem("kybern_csrf_token");
+    sessionStorage.removeItem("kybern_admin_csrf_token");
+  } catch {
+    /* Storage can be disabled. */
   }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { CourseManagementActions } from "@/components/academy/course-management-actions";
 import { Dialog } from "@/components/ui/dialog";
 import { QueryState } from "@/components/ui/query-state";
 
@@ -122,7 +123,12 @@ export default function CoursesManagementPage() {
   });
 
   const cohorts = cohortsData || [];
-  const draftCohorts = cohorts.filter((c) => c.status === "draft" || c.status === "accepting_applications");
+  const draftCohorts = cohorts.filter(
+    (c) =>
+      c.status === "draft" ||
+      c.status === "accepting_applications" ||
+      c.status === "applications_closed",
+  );
   const workforce = (workforceData || []).filter(
     (member) =>
       member.status === "active" &&
@@ -200,7 +206,7 @@ export default function CoursesManagementPage() {
     setModalError(null);
 
     if (!targetCohortId) {
-      setModalError("Select a draft cohort or one accepting applications.");
+      setModalError("Select a cohort that has not started teaching.");
       return;
     }
     if (!leadInstructorId) {
@@ -304,6 +310,12 @@ export default function CoursesManagementPage() {
           </Link>
         </div>
 
+        <div className="card pad">
+          <CourseManagementActions
+            courseId={selectedCourse.id}
+            cohortId={selectedCourse.cohortId}
+          />
+        </div>
         {/* Review Tabs */}
         <div className="tabbar">
           <button
@@ -563,7 +575,8 @@ export default function CoursesManagementPage() {
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
                     No Academy courses registered yet. Create a course under a
-                    draft cohort or one accepting applications to start building your curriculum.
+                    cohort that has not started teaching to start building your
+                    curriculum.
                   </td>
                 </tr>
               ) : (
@@ -623,153 +636,158 @@ export default function CoursesManagementPage() {
 
       {/* Modal: Create Course */}
       {createModalOpen && (
-        <Dialog open={createModalOpen} onClose={() => setCreateModalOpen(false)} title="Create course" busy={createMutation.isPending}>
-            {modalError && (
-              <div className="banner error text-xs flex items-center gap-2">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{modalError}</span>
-              </div>
-            )}
+        <Dialog
+          open={createModalOpen}
+          onClose={() => setCreateModalOpen(false)}
+          title="Create course"
+          busy={createMutation.isPending}
+        >
+          {modalError && (
+            <div className="banner error text-xs flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
 
-            <form onSubmit={handleCreateCourse} className="space-y-4 text-sm">
-              <div>
-                <label className="small muted block mb-1">
-                  Target cohort{" "}
-                  <span className="text-red">*</span>
-                </label>
-                <p className="small muted mb-2">Courses can be added while a cohort is draft or accepting applications.</p>
-                {draftCohorts.length === 0 ? (
-                  <div className="p-3 rounded-control bg-surface-subtle border border-border-default text-xs text-muted">
-                    No cohorts are available for new courses. Select a draft cohort or one accepting applications in Academy Cohorts.
-                  </div>
-                ) : (
-                  <select
-                    className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
-                    value={targetCohortId}
-                    onChange={(e) => setTargetCohortId(e.target.value)}
-                    required
-                  >
-                    {draftCohorts.map((dc) => (
-                      <option key={dc.id} value={dc.id}>
-                        {dc.name} ({dc.code})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              <div>
-                <label className="small muted block mb-1">
-                  Course name <span className="text-red">*</span>
-                </label>
-                <input
-                  type="text"
-                  className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
-                  placeholder="e.g. Cloud & DevOps Engineering"
-                  value={courseName}
-                  onChange={(e) => setCourseName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="small muted block mb-1">
-                    Course code <span className="text-red">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm mono uppercase"
-                    placeholder="e.g. CDE-26-01"
-                    value={courseCode}
-                    onChange={(e) => setCourseCode(e.target.value)}
-                    onBlur={() =>
-                      setCourseCode(
-                        courseCode
-                          .trim()
-                          .replace(/[‐‑‒–—−]/g, "-")
-                          .toLowerCase(),
-                      )
-                    }
-                    maxLength={64}
-                    aria-describedby="course-code-hint"
-                    required
-                  />
-                  <p id="course-code-hint" className="small muted mt-1">
-                    Saved in lowercase, for example ce-01-26. Letters, numbers
-                    and single hyphens only.
-                  </p>
+          <form onSubmit={handleCreateCourse} className="space-y-4 text-sm">
+            <div>
+              <label className="small muted block mb-1">
+                Target cohort <span className="text-red">*</span>
+              </label>
+              <p className="small muted mb-2">
+                Courses can be added while a cohort is in planning or
+                admissions.
+              </p>
+              {draftCohorts.length === 0 ? (
+                <div className="p-3 rounded-control bg-surface-subtle border border-border-default text-xs text-muted">
+                  No cohorts are available for new courses. Select a cohort that
+                  has not started teaching in Academy Cohorts.
                 </div>
-                <div>
-                  <label className="small muted block mb-1">
-                    Tuition (NGN) <span className="text-red">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
-                    placeholder="e.g. 350000"
-                    value={tuitionAmount}
-                    onChange={(e) => setTuitionAmount(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="small muted block mb-1">
-                  Lead instructor <span className="text-red">*</span>
-                </label>
+              ) : (
                 <select
                   className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
-                  value={leadInstructorId}
-                  onChange={(e) => setLeadInstructorId(e.target.value)}
+                  value={targetCohortId}
+                  onChange={(e) => setTargetCohortId(e.target.value)}
                   required
                 >
-                  <option value="">— Select lead instructor —</option>
-                  {(workforce || []).map((m) => (
-                    <option key={m.id} value={m.identityUserId}>
-                      {instructorName(m)}
-                      {m.identity?.email &&
-                      instructorName(m) !== m.identity.email
-                        ? ` · ${m.identity.email}`
-                        : ""}
+                  {draftCohorts.map((dc) => (
+                    <option key={dc.id} value={dc.id}>
+                      {dc.name} ({dc.code})
                     </option>
                   ))}
                 </select>
-              </div>
+              )}
+            </div>
 
+            <div>
+              <label className="small muted block mb-1">
+                Course name <span className="text-red">*</span>
+              </label>
+              <input
+                type="text"
+                className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
+                placeholder="e.g. Cloud & DevOps Engineering"
+                value={courseName}
+                onChange={(e) => setCourseName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="small muted block mb-1">Description</label>
-                <textarea
-                  rows={3}
+                <label className="small muted block mb-1">
+                  Course code <span className="text-red">*</span>
+                </label>
+                <input
+                  type="text"
+                  className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm mono uppercase"
+                  placeholder="e.g. CDE-26-01"
+                  value={courseCode}
+                  onChange={(e) => setCourseCode(e.target.value)}
+                  onBlur={() =>
+                    setCourseCode(
+                      courseCode
+                        .trim()
+                        .replace(/[‐‑‒–—−]/g, "-")
+                        .toLowerCase(),
+                    )
+                  }
+                  maxLength={64}
+                  aria-describedby="course-code-hint"
+                  required
+                />
+                <p id="course-code-hint" className="small muted mt-1">
+                  Saved in lowercase, for example ce-01-26. Letters, numbers and
+                  single hyphens only.
+                </p>
+              </div>
+              <div>
+                <label className="small muted block mb-1">
+                  Tuition (NGN) <span className="text-red">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
                   className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
-                  placeholder="Course learning goals and practical focus..."
-                  value={courseDescription}
-                  onChange={(e) => setCourseDescription(e.target.value)}
+                  placeholder="e.g. 350000"
+                  value={tuitionAmount}
+                  onChange={(e) => setTuitionAmount(e.target.value)}
+                  required
                 />
               </div>
+            </div>
 
-              <div className="between pt-3 border-t border-border-default">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setCreateModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    createMutation.isPending || draftCohorts.length === 0
-                  }
-                  className="btn primary"
-                >
-                  {createMutation.isPending ? "Creating..." : "Create course"}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="small muted block mb-1">
+                Lead instructor <span className="text-red">*</span>
+              </label>
+              <select
+                className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
+                value={leadInstructorId}
+                onChange={(e) => setLeadInstructorId(e.target.value)}
+                required
+              >
+                <option value="">— Select lead instructor —</option>
+                {(workforce || []).map((m) => (
+                  <option key={m.id} value={m.identityUserId}>
+                    {instructorName(m)}
+                    {m.identity?.email && instructorName(m) !== m.identity.email
+                      ? ` · ${m.identity.email}`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="small muted block mb-1">Description</label>
+              <textarea
+                rows={3}
+                className="w-full p-2.5 rounded-control border border-border-default bg-surface-field text-sm"
+                placeholder="Course learning goals and practical focus..."
+                value={courseDescription}
+                onChange={(e) => setCourseDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="between pt-3 border-t border-border-default">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setCreateModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createMutation.isPending || draftCohorts.length === 0}
+                className="btn primary"
+              >
+                {createMutation.isPending ? "Creating..." : "Create course"}
+              </button>
+            </div>
+          </form>
         </Dialog>
       )}
     </div>
