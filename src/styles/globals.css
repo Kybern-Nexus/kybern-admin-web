@@ -566,3 +566,8 @@ main.auth-frame {
   .cohort-workspace .cohort-heading { grid-template-columns: minmax(0, 1fr) auto; }
   .cohort-workspace .cohort-actions { justify-content: flex-end; max-width: 360px; }
 }
+
+.notification-title-link { border-radius: 4px; transition: color 150ms; }
+.notification-title-link:hover { color: var(--color-action-primary); }
+.notification-title-link:focus-visible { outline: 2px solid var(--color-action-primary); outline-offset: 4px; }
+.notification-actions a[aria-disabled="true"] { opacity: .6; cursor: wait; }

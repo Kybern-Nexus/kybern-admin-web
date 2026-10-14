@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Bell,
@@ -87,6 +88,8 @@ const categoryNames: Record<Category, string> = {
 export default function NotificationsPage() {
   const { isAuthenticated } = useAuth();
   const client = useQueryClient();
+  const router = useRouter();
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [unread, setUnread] = useState(false);
   const [category, setCategory] = useState<Category | "">("");
   const [offset, setOffset] = useState(0);
@@ -130,11 +133,45 @@ export default function NotificationsPage() {
   });
   const items = inbox.data?.data ?? [];
   const total = inbox.data?.meta.total ?? 0;
-  const busy = read.isPending;
+  const busy = read.isPending || openingId !== null;
   function mark(id: string | null) {
     setFeedback("");
     read.reset();
     read.mutate(id);
+  }
+  async function openNotification(
+    event: MouseEvent<HTMLAnchorElement>,
+    item: AdminNotification,
+    href: string,
+  ) {
+    // Preserve native new-tab gestures; the current tab can persist read status.
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button === 1
+    ) {
+      if (!item.readAt && !busy) mark(item.id);
+      return;
+    }
+    event.preventDefault();
+    if (busy) return;
+    if (item.readAt) {
+      router.push(href);
+      return;
+    }
+    setOpeningId(item.id);
+    setFeedback("");
+    read.reset();
+    try {
+      await read.mutateAsync(item.id);
+      router.push(href);
+    } catch {
+      // Keep the inbox visible so its existing error and retry action are usable.
+    } finally {
+      setOpeningId(null);
+    }
   }
   function filter(nextUnread: boolean, nextCategory: Category | "") {
     setUnread(nextUnread);
@@ -323,11 +360,38 @@ export default function NotificationsPage() {
                         <span className="notification-unread">Unread</span>
                       )}
                     </div>
-                    <h2>{copy.title}</h2>
+                    <h2>
+                      <Link
+                        href={copy.href}
+                        className="notification-title-link"
+                        aria-disabled={busy}
+                        onClick={(event) =>
+                          void openNotification(event, item, copy.href)
+                        }
+                        onAuxClick={(event) => {
+                          if (event.button === 1)
+                            void openNotification(event, item, copy.href);
+                        }}
+                      >
+                        {copy.title}
+                      </Link>
+                    </h2>
                     <p>{copy.body}</p>
                     <div className="notification-actions">
-                      <Link className="btn" href={copy.href}>
-                        {copy.action}
+                      <Link
+                        className="btn"
+                        href={copy.href}
+                        aria-disabled={busy}
+                        aria-busy={openingId === item.id}
+                        onClick={(event) =>
+                          void openNotification(event, item, copy.href)
+                        }
+                        onAuxClick={(event) => {
+                          if (event.button === 1)
+                            void openNotification(event, item, copy.href);
+                        }}
+                      >
+                        {openingId === item.id ? "Opening…" : copy.action}
                       </Link>
                       {!item.readAt ? (
                         <button
