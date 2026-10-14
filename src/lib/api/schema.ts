@@ -1212,6 +1212,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/academy/applications/payment-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve a callback reference to the authenticated applicant's own course and application
+         * @description The reference is only a locator, never proof of payment. Missing and another account's references return the same not-found response. No financial state is changed.
+         */
+        get: operations["resolveApplicationPaymentReturn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/academy/applications/{applicationID}/payment-check": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify existing owned Paystack transactions without creating a new charge
+         * @description Requires the applicant's Identity or verified applicant session. The server selects only existing references for this owned application and checks Paystack over authenticated HTTPS. Successful results enter the idempotent receipt, allocation and enrollment outbox flow used by webhooks. Callback query parameters are never payment proof. No payment, reservation or charge is created by this action. Admission eligibility and paid-at reservation checks remain enforced during enrollment activation.
+         */
+        post: operations["checkApplicationPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/academy/applications/{applicationID}/submit": {
         parameters: {
             query?: never;
@@ -4751,12 +4796,31 @@ export interface components {
             capstoneStatus: "draft" | "submitted" | "changes_requested" | "approved" | null;
             graduated: boolean;
         };
+        ApplicationPaymentReturnSuccess: {
+            data: {
+                applicationId: components["schemas"]["UUID"];
+                courseId: components["schemas"]["UUID"];
+            };
+        };
+        ApplicationPaymentCheckSuccess: {
+            data: {
+                /** @enum {string} */
+                status: "not_started" | "not_confirmed" | "payment_processing" | "payment_received";
+                applicationId: components["schemas"]["UUID"];
+                courseId: components["schemas"]["UUID"];
+            };
+        };
         ApplicationProgress: {
             application: components["schemas"]["Application"];
             profile: components["schemas"]["ApplicationProfile"];
             reservation?: components["schemas"]["SeatReservation"];
             enrollment?: components["schemas"]["Enrollment"];
             missingFields: ("first_name" | "last_name" | "phone" | "current_role" | "learning_goal" | "experience_level" | "has_laptop")[];
+            /**
+             * @description Present only for an enrolled caller-owned account; computed by Identity from active password presence. No credential material is returned.
+             * @enum {string}
+             */
+            accountNextStep?: "password_setup" | "sign_in";
             /** @enum {string} */
             nextAction: "complete_application" | "continue_to_payment" | "restart_application" | "payment_required" | "renew_payment_window" | "access_provisioning" | "enrolled" | "withdrawn";
         };
@@ -8504,6 +8568,66 @@ export interface operations {
             403: components["responses"]["BrowserMutationDenied"];
             409: components["responses"]["AcademyConflict"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    resolveApplicationPaymentReturn: {
+        parameters: {
+            query: {
+                reference: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned callback context independent of browser storage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationPaymentReturnSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimitExceeded"];
+            503: components["responses"]["AcademyUnavailable"];
+        };
+    };
+    checkApplicationPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound 256-bit base64url synchronizer token. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative check result; learner access may still be provisioning. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationPaymentCheckSuccess"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["AuthenticationRequired"];
+            403: components["responses"]["BrowserMutationDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["AcademyConflict"];
             429: components["responses"]["RateLimitExceeded"];
             503: components["responses"]["AcademyUnavailable"];
         };
